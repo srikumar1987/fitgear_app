@@ -168,19 +168,66 @@ class OrderItem(db.Model):
         "VendorAllocation", back_populates="item", cascade="all, delete-orphan", lazy="selectin",
         order_by="VendorAllocation.id",
     )
+    price_lines = db.relationship(
+        "ItemPriceLine", back_populates="item", cascade="all, delete-orphan", lazy="selectin",
+        order_by="ItemPriceLine.id",
+    )
 
     @property
     def qty(self) -> int:
-        return sum(s.qty or 0 for s in self.sizes) if self.sizes else (self.manual_qty or 0)
+        if self.sizes:
+            return sum(s.qty or 0 for s in self.sizes)
+        if self.price_lines:
+            return sum(l.qty or 0 for l in self.price_lines)
+        return self.manual_qty or 0
 
     @property
     def line_total(self) -> Decimal:
         total = ZERO
-        if self.price_type in ("per_piece", "mixed"):
+        if self.price_lines:  # priced by option: options replace the single rate
+            total += sum((l.amount for l in self.price_lines), ZERO)
+        elif self.price_type in ("per_piece", "mixed"):
             total += (self.unit_price or ZERO) * self.qty
         if self.price_type in ("lump_sum", "mixed"):
             total += self.lump_amount or ZERO
         return total.quantize(CENT)
+
+
+class ItemPriceLine(db.Model):
+    """Customer price per option inside one item, e.g. Half sleeve 20 x 450, Full sleeve 30 x 500."""
+
+    __tablename__ = "item_price_line"
+    id = db.Column(db.Integer, primary_key=True)
+    item_id = db.Column(db.Integer, db.ForeignKey("order_item.id"), nullable=False)
+    label = db.Column(db.String(100), nullable=False, default="")
+    qty = db.Column(db.Integer, nullable=False, default=0)
+    rate = db.Column(Money, nullable=False, default=ZERO)
+
+    item = db.relationship("OrderItem", back_populates="price_lines")
+
+    @property
+    def amount(self) -> Decimal:
+        return ((self.rate or ZERO) * (self.qty or 0)).quantize(CENT)
+
+
+class OrderDefect(db.Model):
+    """A misprint, wrong size or damaged piece, and who pays for the reprint."""
+
+    __tablename__ = "order_defect"
+    id = db.Column(db.Integer, primary_key=True)
+    order_id = db.Column(db.Integer, db.ForeignKey("orders.id"), nullable=False)
+    description = db.Column(db.String(300), nullable=False, default="")
+    qty = db.Column(db.Integer, nullable=False, default=1)
+    cost = db.Column(Money, nullable=False, default=ZERO)
+    paid_by = db.Column(db.String(10), nullable=False, default="us")  # us | vendor | customer
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.now)
+
+    order = db.relationship("Order", backref=db.backref("defects", cascade="all, delete-orphan", lazy="selectin",
+                                                        order_by="OrderDefect.id"))
+
+
+DEFECT_PAYERS = {"us": "We pay (reduces profit)", "vendor": "Vendor pays", "customer": "Customer pays (add a charge)"}
+EXPENSE_CATEGORIES = ["Courier", "Design", "Printing", "Packing", "Travel", "Other"]
 
 
 class SizeRow(db.Model):
@@ -363,6 +410,7 @@ class Transaction(db.Model):
     mode = db.Column(db.String(20), nullable=False, default="")
     note = db.Column(db.String(300), nullable=False, default="")
     receipt_ref = db.Column(db.String(30), nullable=False, default="")
+    category = db.Column(db.String(30), nullable=False, default="")
     created_at = db.Column(db.DateTime, nullable=False, default=datetime.now)
     date = db.Column(db.Date, nullable=False, default=date.today)
 

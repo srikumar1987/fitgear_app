@@ -32,6 +32,7 @@
         <td>
           <div class="qc-item">{{ line.name }}</div>
           {% if line.attributes %}<div class="qc-details col-details">{{ line.attributes }}</div>{% endif %}
+          {% for o in line.options or [] %}<div class="qc-details">{{ o.label }}: {{ o.qty }} × {{ o.rate|inr }} = {{ o.amount|inr }}</div>{% endfor %}
         </td>
         <td class="num">{{ line.qty }}</td>
         <td class="num col-rate">{{ line.unit_price|inr if line.price_type != 'lump_sum' else '-' }}</td>

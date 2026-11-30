@@ -26,6 +26,7 @@ class OrderMoney:
     vendor_cost: Decimal
     vendor_paid: Decimal
     expenses: Decimal
+    defects: Decimal = ZERO
 
     @property
     def received_net(self) -> Decimal:
@@ -46,7 +47,7 @@ class OrderMoney:
 
     @property
     def actual_profit(self) -> Decimal:
-        return self.billed - self.vendor_cost - self.expenses
+        return self.billed - self.vendor_cost - self.expenses - self.defects
 
 
 def order_money(order) -> OrderMoney:
@@ -73,6 +74,7 @@ def order_money(order) -> OrderMoney:
         vendor_cost=_sum(a.cost for a in allocations),
         vendor_paid=total(lambda t: t.party_type == "vendor" and t.direction == "out"),
         expenses=total(lambda t: t.type == "expense"),
+        defects=_sum(d.cost for d in getattr(order, "defects", []) if d.paid_by == "us"),
     )
 
 

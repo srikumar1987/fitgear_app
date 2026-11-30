@@ -25,6 +25,24 @@
         {% endfor %}
       </div>
     </div>
+    <div class="card mb-3">
+      <div class="card-body">
+        <h2 class="card-title">Defects &amp; reprints</h2>
+        {% for d in order.defects %}
+          <div class="d-flex justify-content-between small border-bottom py-1">
+            <span>{{ d.description }} · {{ d.qty }} pcs · {{ d.cost|inr }} · <span class="text-muted">{{ payers[d.paid_by] }}</span></span>
+            <form method="post" action="{{ url_for('orders.defect_delete', defect_id=d.id) }}"><button class="btn btn-sm btn-link text-muted p-0">✕</button></form>
+          </div>
+        {% endfor %}
+        <form method="post" action="{{ url_for('orders.defect_new', order_id=order.id) }}" class="row g-1 mt-1">
+          <div class="col-12"><input name="description" class="form-control form-control-sm" placeholder="e.g. Misprint on #7, wrong size XL instead of L" required></div>
+          <div class="col-3"><input name="qty" type="number" min="1" value="1" class="form-control form-control-sm num"></div>
+          <div class="col-4"><input name="cost" inputmode="decimal" class="form-control form-control-sm num" placeholder="Reprint cost ₹"></div>
+          <div class="col-5"><select name="paid_by" class="form-select form-select-sm">{% for k, v in payers.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
+          <div class="col-12 text-end"><button class="btn btn-sm btn-outline-secondary">Record defect</button></div>
+        </form>
+      </div>
+    </div>
     {% set designs = order.files|selectattr('kind', 'equalto', 'design')|list %}
     {% set printed = order.files|selectattr('kind', 'equalto', 'printed')|list %}
     <a class="card mb-3 text-decoration-none text-reset" href="{{ url_for('orders.detail', order_id=order.id, tab='designs') }}">
@@ -60,6 +78,7 @@
             <tr><td>Paid to vendors</td><td class="num">{{ m.vendor_paid|inr }}</td></tr>
             <tr class="fw-bold"><td>Vendor due</td><td class="num {{ 'text-overdue' if m.vendor_due > 0 }}">{{ m.vendor_due|inr }}</td></tr>
             <tr><td>Expenses</td><td class="num">{{ m.expenses|inr }}</td></tr>
+            {% if m.defects %}<tr><td>Reprints we paid</td><td class="num text-overdue">{{ m.defects|inr }}</td></tr>{% endif %}
             <tr><td colspan="2" class="pt-3"></td></tr>
             <tr><td>Expected profit <span class="small text-muted">(quotation − agreed vendor cost)</span></td><td class="num">{{ m.expected_profit|inr }}</td></tr>
             <tr class="fw-bold fs-6"><td>Actual profit <span class="small text-muted fw-normal">(billed − vendor cost − expenses)</span></td><td class="num {{ 'text-paid' if m.actual_profit > 0 else 'text-overdue' }}">{{ m.actual_profit|inr }}</td></tr>

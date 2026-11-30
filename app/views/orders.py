@@ -15,7 +15,7 @@ from .. import customer_sheet, db, drive_sheets, gdrive, production_sheet
 from ..formatting import format_inr
 from ..models import (
     ALLOCATION_STATUSES, FILE_KINDS, ORDER_STATUSES, PAYMENT_MODES, PRICE_TYPES, ZERO,
-    Adjustment, AllocationLine, Customer, OrderDriveSheet, SizeChart, Order, OrderItem, Quotation, SizeRow, Transaction, Vendor, VendorAllocation, audit,
+    DEFECT_PAYERS, EXPENSE_CATEGORIES, Adjustment, AllocationLine, Customer, ItemPriceLine, OrderDefect, OrderDriveSheet, SizeChart, Order, OrderItem, Quotation, SizeRow, Transaction, Vendor, VendorAllocation, audit,
     get_setting, to_decimal,
 )
 from ..money import alloc_due, alloc_paid, customer_payment_type, order_money
@@ -94,6 +94,8 @@ def quotation_lines(order: Order) -> list[dict]:
             "name": item.name, "attributes": item.attributes or "", "price_type": item.price_type,
             "qty": item.qty, "unit_price": str(item.unit_price or ZERO),
             "lump_amount": str(item.lump_amount or ZERO), "total": str(item.line_total),
+            "options": [{"label": l.label, "qty": l.qty, "rate": str(l.rate), "amount": str(l.amount)}
+                        for l in item.price_lines],
         }
         for item in order.items
     ]
@@ -195,6 +197,8 @@ def detail(order_id: int):
         lines = quotation_lines(order)
         notes = order.quotations[-1].notes if order.quotations else ""
         ctx.update(draft_lines=lines, quote=_quote_context(order, lines, ctx["m"].items_total, notes))
+    elif tab == "summary":
+        ctx.update(payers=DEFECT_PAYERS)
     elif tab == "designs":
         ctx.update(file_kinds=FILE_KINDS)
     elif tab == "vendors":
@@ -206,7 +210,7 @@ def detail(order_id: int):
         )
     elif tab == "payments":
         ctx.update(
-            modes=PAYMENT_MODES, ledger=ledger_rows(order), alloc_due=alloc_due,
+            modes=PAYMENT_MODES, ledger=ledger_rows(order), alloc_due=alloc_due, categories=EXPENSE_CATEGORIES,
             allocations=[a for item in order.items for a in item.allocations],
         )
     return render_template("orders/detail.html", **ctx)
@@ -620,6 +624,58 @@ def customer_sheet_confirm(order_id: int, token: str):
     return _back(order, "items")
 
 
+# ---------------------------------------------------------------- customer price per option, defects
+
+@bp.post("/items/<int:item_id>/price-lines/new")
+def price_line_new(item_id: int):
+    item = db.get_or_404(OrderItem, item_id)
+    try:
+        line = ItemPriceLine(label=text(request.form.get("label")) or "Option", qty=int_min0(request.form.get("qty")),
+                             rate=money(request.form.get("rate")))
+    except ValueError as exc:
+        flash(str(exc), "danger")
+        return _back(item.order, "items", f"item-{item.id}")
+    item.price_lines.append(line)
+    audit("item", item.id, "price_option", f"{line.label} {line.qty} x {line.rate}")
+    db.session.commit()
+    return _back(item.order, "items", f"item-{item.id}")
+
+
+@bp.post("/price-lines/<int:line_id>/delete")
+def price_line_delete(line_id: int):
+    line = db.get_or_404(ItemPriceLine, line_id)
+    item = line.item
+    db.session.delete(line)
+    db.session.commit()
+    return _back(item.order, "items", f"item-{item.id}")
+
+
+@bp.post("/orders/<int:order_id>/defects/new")
+def defect_new(order_id: int):
+    order = db.get_or_404(Order, order_id)
+    paid_by = request.form.get("paid_by") if request.form.get("paid_by") in DEFECT_PAYERS else "us"
+    try:
+        defect = OrderDefect(order=order, description=text(request.form.get("description"))[:300] or "Defect",
+                             qty=int_min0(request.form.get("qty")) or 1, cost=money(request.form.get("cost")),
+                             paid_by=paid_by)
+    except ValueError as exc:
+        flash(str(exc), "danger")
+        return _back(order, "summary")
+    db.session.add(defect)
+    audit("order", order.id, "defect", f"{defect.description} {defect.cost} {paid_by}")
+    db.session.commit()
+    return _back(order, "summary")
+
+
+@bp.post("/defects/<int:defect_id>/delete")
+def defect_delete(defect_id: int):
+    defect = db.get_or_404(OrderDefect, defect_id)
+    order = defect.order
+    db.session.delete(defect)
+    db.session.commit()
+    return _back(order, "summary")
+
+
 # ---------------------------------------------------------------- vendor production sheet
 
 @bp.get("/orders/<int:order_id>/production-sheet/<int:vendor_id>")
@@ -900,7 +956,9 @@ def transaction_new(order_id: int):
             return _back(order, "payments")
         fields.update(direction="out", party_type="vendor", vendor=alloc.vendor, allocation=alloc, type="vendor_payment")
     elif kind == "expense":
-        fields.update(direction="out", party_type="other", type="expense")
+        category = request.form.get("category", "")
+        fields.update(direction="out", party_type="other", type="expense",
+                      category=category if category in EXPENSE_CATEGORIES else "Other")
     else:
         abort(400)
     txn = Transaction(order=order, **fields)

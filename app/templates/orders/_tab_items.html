@@ -162,6 +162,22 @@
           <div class="col-md-3 text-end">{% include "orders/_item_calc.html" %}</div>
         </form>
 
+        <details class="mt-2" {{ 'open' if item.price_lines }}>
+          <summary class="small">Customer price by option (e.g. Half sleeve ₹450, Full sleeve ₹500){% if item.price_lines %} · {{ item.price_lines|length }} options{% endif %}</summary>
+          {% for l in item.price_lines %}
+            <div class="d-flex justify-content-between small border-bottom py-1 ms-3" style="max-width: 520px">
+              <span>{{ l.label }} · {{ l.qty }} × {{ l.rate|inr }} = <strong>{{ l.amount|inr }}</strong></span>
+              <form method="post" action="{{ url_for('orders.price_line_delete', line_id=l.id) }}"><button class="btn btn-sm btn-link text-muted p-0">✕</button></form>
+            </div>
+          {% endfor %}
+          <form method="post" action="{{ url_for('orders.price_line_new', item_id=item.id) }}" class="d-flex gap-1 mt-1 ms-3" style="max-width: 520px">
+            <input name="label" class="form-control form-control-sm" placeholder="Option, e.g. Full sleeve" required>
+            <input name="qty" type="number" min="0" class="form-control form-control-sm num" style="max-width: 80px" placeholder="Qty">
+            <input name="rate" inputmode="decimal" class="form-control form-control-sm num" style="max-width: 110px" placeholder="Rate / pc">
+            <button class="btn btn-sm btn-outline-secondary text-nowrap">+ Option</button>
+          </form>
+          <div class="small text-muted ms-3">When options are added, they replace the single rate for this item's total.</div>
+        </details>
         <div class="d-flex justify-content-between align-items-center mt-3 mb-1 flex-wrap gap-2">
           <span class="small fw-semibold">Size rows <span class="text-muted">({{ item.sizes|length }})</span></span>
           <div class="d-flex gap-1">

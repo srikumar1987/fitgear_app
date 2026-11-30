@@ -39,6 +39,22 @@ def _secret_key(data_dir: Path) -> str:
     return key_file.read_text().strip()
 
 
+SCHEMA_UPGRADES = [  # (table, column, SQL type and default) for columns added after a release
+    ("ledger", "category", "VARCHAR(30) NOT NULL DEFAULT ''"),
+]
+
+
+def _upgrade_schema() -> None:
+    """Add missing columns to tables that already exist (create_all only creates new tables)."""
+    from sqlalchemy import inspect, text
+
+    inspector = inspect(db.engine)
+    with db.engine.begin() as conn:
+        for table, column, ddl in SCHEMA_UPGRADES:
+            if inspector.has_table(table) and column not in {c["name"] for c in inspector.get_columns(table)}:
+                conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}"))
+
+
 def create_app(test_config: dict | None = None) -> Flask:
     app = Flask(__name__)
     folder = data_dir()
@@ -73,6 +89,7 @@ def create_app(test_config: dict | None = None) -> Flask:
 
     with app.app_context():
         db.create_all()
+        _upgrade_schema()
         if not app.testing:
             backup_if_due(app, force=True)
     if not app.testing:
