@@ -73,12 +73,12 @@ def test_validation_warnings():
     jersey = _item("Jersey, half sleeve", [
         {"player_name": "Varun", "number": "9", "size": "M", "qty": 1},
         {"player_name": "Harsha", "number": "9", "size": "L", "qty": 1},
-        {"player_name": "Karthik", "number": "999", "size": "", "qty": 1},
+        {"player_name": "Karthik", "number": "12345", "size": "", "qty": 1},
     ])
     pants = _item("Track pants", [{"player_name": "Varun", "number": "9", "size": "M", "qty": 1}])
     warnings = validate_order(SimpleNamespace(items=[jersey, pants]), DEFAULT_SCALE)
     text = " | ".join(warnings)
     assert "#9 (Varun, Harsha)" in text
-    assert "Karthik (999)" in text
+    assert "Karthik (12345)" in text
     assert "Missing size: Karthik" in text
     assert "Pant count (1) does not match jersey count (3)" in text

@@ -1,0 +1,15 @@
+<div class="card mb-3"><div class="card-body">
+  <h2 class="card-title">Size counts</h2>
+  {% if summary.items %}
+  <table class="table table-sm">
+    <thead><tr><th>Size</th>{% for it in summary.items %}<th class="num" title="{{ it.name }}">{{ it.name|truncate(14, true, '…') }}</th>{% endfor %}<th class="num">Total</th></tr></thead>
+    <tbody>{% for size in summary.sizes %}<tr><td class="fw-semibold">{{ size }}</td>
+      {% for it in summary.items %}<td class="num">{{ summary.cells.get((size, it.id), 0) or '-' }}</td>{% endfor %}
+      <td class="num fw-semibold">{{ summary.size_totals[size] }}</td></tr>{% endfor %}</tbody>
+    <tfoot><tr><th>Total</th>{% for it in summary.items %}<th class="num">{{ summary.item_totals[it.id] }}</th>{% endfor %}<th class="num">{{ summary.grand_total }}</th></tr></tfoot>
+  </table>
+  {% endif %}
+  <h2 class="card-title mt-2">Checks</h2>
+  {% if warnings %}<ul class="warnings small">{% for w in warnings %}<li>{{ w }}</li>{% endfor %}</ul>
+  {% else %}<p class="text-paid small mb-0">No problems found.</p>{% endif %}
+</div></div>

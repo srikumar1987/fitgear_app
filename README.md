@@ -18,6 +18,8 @@ An internal web app for managing sportswear and jersey orders: customers, size s
 | **Receive / Pay** | One payment form that splits the amount across open orders (oldest first, editable) |
 | **Orders** | Items with per-piece, lump-sum or mixed pricing; status; order, delivery and payment-due dates |
 | **Items & Sizes** | **Paste the team's player list** (P.NO, Name, Name on Jersey, Number on Jersey, T Shirt Size, Tshirt Sleeve, Track Size): jerseys are split into items by sleeve and a Track pants item is filled from Track Size. Also an editable size grid, per-item paste from Excel, size normalising (3XL → XXXL), a live size summary, and warnings for duplicate or odd jersey numbers and missing sizes |
+| **Customer size sheet** | Download an Excel for the team, laid out for the order (T-shirts only / jersey with name & number / + track pants / + shorts) with the vendor's size chart, size and sleeve dropdowns, live counts and your questions. Upload the filled sheet, check the preview (players per item, size counts, warnings) and confirm |
+| **Production sheet** | Per vendor: an Excel with only their items, a size-wise count in the vendor's own size names, a player list (name, number, size) and notes. No prices |
 | **Quotation** | Saved versions, *Mark approved*, a print / save-as-PDF page with the logo, adjustments (extra charges, discounts) |
 | **Designs** | Upload or **paste (Ctrl+V)** design mockups and after-print photos; mark the approved design |
 | **Vendors** | Allocate each item to a vendor; agreed cost as one total or **priced by option** (half sleeve, full sleeve, track pant, …); actual cost; received and pay-by dates |
@@ -25,6 +27,7 @@ An internal web app for managing sportswear and jersey orders: customers, size s
 | **Statements** | Printable statement per customer or vendor, plus text you can copy into WhatsApp |
 | **Reports** | Every order grouped by year (billed, spent, received, profit, profit %) with Excel download |
 | **Old reports** | Import older order sheets from a **Google Sheet link** (read-only, through the connected Google login or a sheet shared "Anyone with the link") or an Excel/CSV file. Columns are guessed and a preview is shown; nothing is saved until you click Import and confirm |
+| **Size charts** | Per vendor (Directory → Vendors → Size charts): tops and bottoms, any measurements, pasted from Excel or started from presets. Children's sizes are kept as written; 2XL = XXL |
 | **Settings** | Size scale; **Connect Google Drive** (direct upload of every backup and design file through the Drive API, no Drive app needed); **backup folder** (e.g. a Google Drive for desktop folder); backup now; download the latest backup or the design files as a zip; full Excel export; change password; stop the app |
 
 Money rules (always calculated, never typed in):

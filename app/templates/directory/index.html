@@ -58,6 +58,7 @@
         <td class="num fw-semibold {{ 'text-overdue' if b and b.balance > 0 and vendors_tab }}">{{ b.balance|inr if b else '-' }}</td>
         <td class="text-end text-nowrap">
           {% if vendors_tab %}
+            <a class="btn btn-sm btn-link" href="{{ url_for('directory.vendor_charts', vendor_id=p.id) }}">Size charts ({{ p.size_charts|length }})</a>
             <a class="btn btn-sm btn-link" href="{{ url_for('payments.vendor_statement', vendor_id=p.id) }}">Statement</a>
             {% if not p.allocations and not p.transactions %}
             <form class="d-inline" method="post" action="{{ url_for('directory.vendor_delete', vendor_id=p.id) }}" data-confirm="Delete vendor {{ p.name }}?"><button class="btn btn-sm btn-link text-muted">Delete</button></form>

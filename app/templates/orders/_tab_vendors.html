@@ -8,6 +8,16 @@
   </div></div>
 {% else %}
 <datalist id="option-names">{% for name in option_names %}<option value="{{ name }}">{% endfor %}</datalist>
+{% set order_vendors = [] %}
+{% for item in order.items %}{% for a in item.allocations %}{% if a.vendor not in order_vendors %}{% set _ = order_vendors.append(a.vendor) %}{% endif %}{% endfor %}{% endfor %}
+{% if order_vendors %}
+<div class="card mb-3"><div class="card-body py-2 d-flex gap-2 flex-wrap align-items-center">
+  <span class="fw-semibold small me-2">Production sheet (for the vendor, no prices):</span>
+  {% for v in order_vendors %}
+    <a class="btn btn-sm btn-brand" href="{{ url_for('orders.production_sheet_download', order_id=order.id, vendor_id=v.id) }}">Export for {{ v.name }}</a>
+  {% endfor %}
+</div></div>
+{% endif %}
 {% for item in order.items %}
 <div class="card mb-3" id="item-{{ item.id }}">
   <div class="card-body">

@@ -18,23 +18,41 @@ QTY_KEYS = {"qty", "quantity", "count", "pcs", "pieces", "nos"}
 NUMBER_KEYS = {"no", "number", "num", "jerseyno", "jerseynumber", "jno", "shirtno", "playerno", "tshirtno"}
 
 
+KIDS_RE = re.compile(r"^\s*(\d{1,2})\s*(?:-|–|to)\s*(\d{1,2})\s*(?:y|yr|yrs|year|years)?\.?\s*$", re.IGNORECASE)
+KIDS_CANON = re.compile(r"^\d{1,2}-\d{1,2} Yrs$")
+
+
 def normalise_size(raw: str | None) -> str:
+    """'3xl' -> 'XXXL', '2XL' -> 'XXL', '4 - 5 yrs' -> '4-5 Yrs' (children's sizes keep their range)."""
+    kids = KIDS_RE.match(raw or "")
+    if kids:
+        return f"{int(kids.group(1))}-{int(kids.group(2))} Yrs"
     key = re.sub(r"[\s.\-_]", "", (raw or "").upper())
     return ALIASES.get(key, key)
 
 
+def _kids_order(size: str) -> tuple[int, int]:
+    a, b = size.split(" ")[0].split("-")
+    return int(a), int(b)
+
+
 def get_scale() -> list[str]:
-    from .models import get_setting
+    """Children's sizes from the vendors' size charts, then the configured adult scale, then other chart sizes."""
+    from sqlalchemy import select
+
+    from . import db
+    from .models import SizeChartRow, get_setting
 
     raw = get_setting("size_scale")
-    if not raw:
-        return list(DEFAULT_SCALE)
     scale: list[str] = []
-    for part in raw.split(","):
+    for part in (raw.split(",") if raw else DEFAULT_SCALE):
         size = normalise_size(part)
         if size and size not in scale:
             scale.append(size)
-    return scale
+    chart_sizes = list(dict.fromkeys(normalise_size(s) for s in db.session.scalars(select(SizeChartRow.size))))
+    kids = sorted((s for s in chart_sizes if KIDS_CANON.match(s) and s not in scale), key=_kids_order)
+    others = [s for s in chart_sizes if s not in scale and s not in kids]
+    return kids + scale + others
 
 
 TRACK_WORDS = ("track", "pant", "short", "lower", "bottom", "trouser")
@@ -160,13 +178,25 @@ def parse_paste(text: str, bottom_wear: bool = False) -> list[dict]:
     return rows
 
 
+def bottom_item_name(table: list[list[str]]) -> str | None:
+    """'Shorts' or 'Track pants', from the bottoms size column header (None if there is none)."""
+    cols, start = _find_header(table)
+    if not cols or "track_size" not in cols:
+        return None
+    header = (table[start - 1][cols["track_size"]] or "").lower()
+    return "Shorts" if "short" in header else "Track pants"
+
+
 def parse_player_list(text: str) -> list[dict] | None:
+    return parse_player_rows(_split_table(text))
+
+
+def parse_player_rows(table: list[list[str]]) -> list[dict] | None:
     """A team's player list with a header row, e.g.
     P.NO | Name | Name on Jersey | Number on Jersey | T Shirt Size | Tshirt Sleeve | Track Size.
 
     Returns one dict per player (size, track_size, sleeve may be blank), or None if no header was found.
     """
-    table = _split_table(text)
     cols, start = _find_header(table)
     if cols is None:
         return None
@@ -245,7 +275,7 @@ def validate_order(order, scale: list[str]) -> list[str]:
                 jersey_qty += row.qty or 0
                 if row.number:
                     numbers[row.number].append(who)
-                    if not row.number.isdigit() or len(row.number) > 2:
+                    if not row.number.isdigit() or len(row.number) > 4:
                         unusual.append(f"{who} ({row.number})")
             if not row.size:
                 missing.append(f"{who} in {item.name}")

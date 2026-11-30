@@ -99,6 +99,8 @@ class Vendor(db.Model):
 
     allocations = db.relationship("VendorAllocation", back_populates="vendor", lazy="selectin")
     transactions = db.relationship("Transaction", back_populates="vendor", lazy="selectin")
+    size_charts = db.relationship("SizeChart", back_populates="vendor", cascade="all, delete-orphan", lazy="selectin",
+                                  order_by="SizeChart.id")
 
 
 class Order(db.Model):
@@ -235,6 +237,44 @@ class VendorAllocation(db.Model):
         if self.received_date:
             return self.received_date + timedelta(days=self.vendor.credit_days or 0)
         return None
+
+
+class SizeChart(db.Model):
+    """A vendor's size chart, e.g. Print Tees 'Cotton tee' (Chest, Length) or 'Track pants' (Hip)."""
+
+    __tablename__ = "size_chart"
+    id = db.Column(db.Integer, primary_key=True)
+    vendor_id = db.Column(db.Integer, db.ForeignKey("vendor.id"), nullable=False)
+    name = db.Column(db.String(100), nullable=False)
+    kind = db.Column(db.String(10), nullable=False, default="top")  # top | bottom
+    measures_json = db.Column(db.Text, nullable=False, default="[]")
+
+    vendor = db.relationship("Vendor", back_populates="size_charts")
+    rows = db.relationship("SizeChartRow", back_populates="chart", cascade="all, delete-orphan", lazy="selectin",
+                           order_by="SizeChartRow.position")
+
+    @property
+    def measures(self) -> list[str]:
+        return json.loads(self.measures_json or "[]")
+
+    @property
+    def label(self) -> str:
+        return f"{self.vendor.name} · {self.name}"
+
+
+class SizeChartRow(db.Model):
+    __tablename__ = "size_chart_row"
+    id = db.Column(db.Integer, primary_key=True)
+    chart_id = db.Column(db.Integer, db.ForeignKey("size_chart.id"), nullable=False)
+    size = db.Column(db.String(30), nullable=False)
+    values_json = db.Column(db.Text, nullable=False, default="[]")
+    position = db.Column(db.Integer, nullable=False, default=0)
+
+    chart = db.relationship("SizeChart", back_populates="rows")
+
+    @property
+    def values(self) -> list[str]:
+        return json.loads(self.values_json or "[]")
 
 
 class AllocationLine(db.Model):

@@ -3,15 +3,19 @@ from __future__ import annotations
 import json
 import re
 from datetime import date
+from io import BytesIO
+from pathlib import Path
+from types import SimpleNamespace
+from uuid import uuid4
 
-from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
+from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, send_file, url_for
 from sqlalchemy import func, or_, select
 
-from .. import db
+from .. import customer_sheet, db, production_sheet
 from ..formatting import format_inr
 from ..models import (
     ALLOCATION_STATUSES, FILE_KINDS, ORDER_STATUSES, PAYMENT_MODES, PRICE_TYPES, ZERO,
-    Adjustment, AllocationLine, Customer, Order, OrderItem, Quotation, SizeRow, Transaction, Vendor, VendorAllocation, audit,
+    Adjustment, AllocationLine, Customer, SizeChart, Order, OrderItem, Quotation, SizeRow, Transaction, Vendor, VendorAllocation, audit,
     to_decimal,
 )
 from ..money import alloc_due, alloc_paid, customer_payment_type, order_money
@@ -182,7 +186,8 @@ def detail(order_id: int):
     }
     if tab == "items":
         scale = get_scale()
-        ctx.update(scale=scale, summary=size_summary(order, scale), warnings=validate_order(order, scale))
+        ctx.update(scale=scale, summary=size_summary(order, scale), warnings=validate_order(order, scale),
+                   sheet=customer_sheet_defaults(order), top_charts=_charts("top"), bottom_charts=_charts("bottom"))
     elif tab == "quotation":
         lines = quotation_lines(order)
         notes = order.quotations[-1].notes if order.quotations else ""
@@ -334,8 +339,14 @@ def players_paste(order_id: int):
         flash("Found the header but no players under it.", "danger")
         return _back(order, "items")
 
-    jersey_base = text(request.form.get("jersey_item")) or "Jersey"
-    track_name = text(request.form.get("track_item")) or "Track pants"
+    groups = group_players(players, text(request.form.get("jersey_item")) or "Jersey",
+                           text(request.form.get("track_item")) or "Track pants")
+    flash(apply_groups(order, groups, request.form.get("mode") == "replace", len(players)), "success")
+    return _back(order, "items")
+
+
+def group_players(players: list[dict], jersey_base: str, bottom_name: str) -> dict[str, list[dict]]:
+    """Jersey rows split into items by sleeve ("Jersey, Half sleeve"), and a bottoms item from the bottoms size."""
     groups: dict[str, list[dict]] = {}
     for p in players:
         row = {"player_name": p["player_name"], "number": p["number"], "qty": p["qty"]}
@@ -343,10 +354,14 @@ def players_paste(order_id: int):
             label = sleeve_label(p["sleeve"])
             groups.setdefault(f"{jersey_base}, {label}" if label else jersey_base, []).append({**row, "size": p["size"]})
         if p["track_size"]:
-            groups.setdefault(track_name, []).append({**row, "size": p["track_size"]})
+            groups.setdefault(bottom_name, []).append({**row, "size": p["track_size"]})
+    return groups
 
+
+def apply_groups(order: Order, groups: dict[str, list[dict]], replace: bool, player_count: int) -> str:
+    """Add the size rows to existing items (matched by name) or new items; commit; return a summary message."""
     existing = {i.name.strip().lower(): i for i in order.items}
-    replace, created, summary = request.form.get("mode") == "replace", [], []
+    created, summary = [], []
     for name, rows in groups.items():
         item = existing.get(name.lower())
         if item is None:
@@ -362,11 +377,187 @@ def players_paste(order_id: int):
             db.session.add(SizeRow(item=item, position=start + offset, **row))
         summary.append(f"{name} ({sum(r['qty'] for r in rows)})")
     db.session.commit()
-    message = f"Added {len(players)} players: " + ", ".join(summary) + "."
+    message = f"Added {player_count} players: " + ", ".join(summary) + "."
     if created:
         message += f" New items: {', '.join(created)}. Set their rates below."
+    return message
+
+
+# ---------------------------------------------------------------- customer size sheet
+
+def _charts(kind: str) -> list[SizeChart]:
+    return [c for c in db.session.scalars(select(SizeChart).order_by(SizeChart.vendor_id, SizeChart.id)) if c.kind == kind]
+
+
+def _vendor_chart(items, kind: str, words: tuple = ()) -> SizeChart | None:
+    for item in items:
+        for alloc in item.allocations:
+            charts = [c for c in alloc.vendor.size_charts if c.kind == kind]
+            preferred = [c for c in charts if any(w in c.name.lower() for w in words)]
+            if preferred or charts:
+                return (preferred or charts)[0]
+    return None
+
+
+def customer_sheet_defaults(order: Order) -> dict:
+    tops = [i for i in order.items if not is_bottom_wear(i.name)]
+    bottoms = [i for i in order.items if is_bottom_wear(i.name)]
+    jersey = any("jersey" in i.name.lower() for i in tops) or not tops
+    bottom = "Shorts" if any("short" in i.name.lower() for i in bottoms) else ("Track pants" if bottoms else "")
+    top_chart = _vendor_chart(tops, "top") or next(iter(_charts("top")), None)
+    words = ("short",) if bottom == "Shorts" else ("track", "pant")
+    bottom_chart = _vendor_chart(bottoms, "bottom", words) or next(
+        (c for c in _charts("bottom") if any(w in c.name.lower() for w in words)), None)
+    first = tops[0] if tops else None
+    subtitle = " · ".join(x for x in [first.name if first else order.title, first.attributes if first else ""] if x)
+    questions = "\n".join(f"{q} | {', '.join(o)}" for q, o in customer_sheet.DEFAULT_QUESTIONS) if jersey else ""
+    return {
+        "jersey": jersey,
+        "sleeve": jersey or any("sleeve" in f"{i.name} {i.attributes}".lower() for i in tops),
+        "bottom": bottom, "top_chart": top_chart.id if top_chart else None,
+        "bottom_chart": bottom_chart.id if bottom_chart else None,
+        "subtitle": subtitle, "questions": questions,
+    }
+
+
+def _parse_questions(raw: str) -> list[tuple[str, list[str]]]:
+    questions = []
+    for line in (raw or "").splitlines():
+        question, _, options = line.partition("|")
+        if question.strip():
+            questions.append((question.strip(), [o.strip() for o in options.split(",") if o.strip()]))
+    return questions
+
+
+@bp.get("/orders/<int:order_id>/customer-sheet")
+def customer_sheet_download(order_id: int):
+    order = db.get_or_404(Order, order_id)
+    args = request.args
+    bottom = args.get("bottom", "")
+    bottom = bottom if bottom in ("Track pants", "Shorts") else ""
+    scale = get_scale()
+    top_chart = get_by_id(SizeChart, args.get("top_chart"))
+    bottom_chart = get_by_id(SizeChart, args.get("bottom_chart")) if bottom else None
+    opts = customer_sheet.SheetOptions(
+        team=order.customer.name,
+        title=f"TEAM LIST: {order.title.upper()}"[:60],
+        subtitle=text(args.get("subtitle")),
+        jersey=args.get("jersey") == "1", sleeve=args.get("sleeve") == "1", bottom=bottom,
+        top_chart=customer_sheet.chart_from(top_chart, scale, "T-Shirt: size chart"),
+        bottom_chart=customer_sheet.chart_from(bottom_chart, scale, f"{bottom}: size chart") if bottom else None,
+        questions=_parse_questions(args.get("questions", "")),
+    )
+    name = re.sub(r"[^A-Za-z0-9 _-]", "", f"{order.number} {order.customer.name} - size sheet").strip()
+    return send_file(BytesIO(customer_sheet.build(opts)), as_attachment=True, download_name=f"{name}.xlsx",
+                     mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
+
+def _sheet_dir() -> Path:
+    folder = Path(current_app.config["DATA_DIR"]) / "imports"
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder
+
+
+def _sheet_path(token: str) -> Path:
+    if not re.fullmatch(r"[0-9a-f]{32}", token or ""):
+        abort(404)
+    for ext in (".xlsx", ".xlsm", ".csv"):
+        path = _sheet_dir() / f"sizes_{token}{ext}"
+        if path.exists():
+            return path
+    abort(404)
+
+
+@bp.post("/orders/<int:order_id>/customer-sheet/upload")
+def customer_sheet_upload(order_id: int):
+    order = db.get_or_404(Order, order_id)
+    upload = request.files.get("file")
+    ext = Path(upload.filename).suffix.lower() if upload and upload.filename else ""
+    if ext not in (".xlsx", ".xlsm", ".csv"):
+        flash("Choose the filled size sheet (.xlsx). Old .xls files: open in Excel and Save As .xlsx.", "danger")
+        return _back(order, "items")
+    token = uuid4().hex
+    upload.save(_sheet_dir() / f"sizes_{token}{ext}")
+    return redirect(url_for("orders.customer_sheet_preview", order_id=order.id, token=token))
+
+
+def _read_filled(token: str):
+    try:
+        return customer_sheet.read(_sheet_path(token))
+    except ValueError as exc:
+        raise ValueError(str(exc)) from None
+    except Exception as exc:  # unreadable file: show a message instead of a server error
+        raise ValueError(f"Could not read that file ({exc.__class__.__name__}). Save it again as .xlsx.") from None
+
+
+def _default_names(order: Order, filled) -> tuple[str, str]:
+    tops = [i for i in order.items if not is_bottom_wear(i.name)]
+    bottoms = [i for i in order.items if is_bottom_wear(i.name)]
+    base = tops[0].name.split(",")[0].strip() if tops else "Jersey"
+    bottom = bottoms[0].name if bottoms else (filled.bottom_name or "Track pants")
+    return base, bottom
+
+
+@bp.get("/orders/<int:order_id>/customer-sheet/<token>")
+def customer_sheet_preview(order_id: int, token: str):
+    order = db.get_or_404(Order, order_id)
+    try:
+        filled = _read_filled(token)
+    except ValueError as exc:
+        flash(str(exc), "danger")
+        return _back(order, "items")
+    base_default, bottom_default = _default_names(order, filled)
+    base = text(request.args.get("jersey_item")) or base_default
+    bottom = text(request.args.get("bottom_item")) or bottom_default
+    groups = group_players(filled.players, base, bottom)
+    preview_items = [SimpleNamespace(id=n, name=name, sizes=[SimpleNamespace(**r) for r in rows])
+                     for n, (name, rows) in enumerate(groups.items())]
+    scale = get_scale()
+    preview_order = SimpleNamespace(items=preview_items)
+    return render_template(
+        "orders/customer_sheet_preview.html", order=order, token=token, filled=filled, groups=groups,
+        summary=size_summary(preview_order, scale), warnings=validate_order(preview_order, scale),
+        base=base, bottom=bottom, existing={i.name.strip().lower() for i in order.items},
+    )
+
+
+@bp.post("/orders/<int:order_id>/customer-sheet/<token>")
+def customer_sheet_confirm(order_id: int, token: str):
+    order = db.get_or_404(Order, order_id)
+    try:
+        filled = _read_filled(token)
+    except ValueError as exc:
+        flash(str(exc), "danger")
+        return _back(order, "items")
+    base_default, bottom_default = _default_names(order, filled)
+    groups = group_players(filled.players, text(request.form.get("jersey_item")) or base_default,
+                           text(request.form.get("bottom_item")) or bottom_default)
+    if not groups:
+        flash("No players found in the sheet.", "danger")
+        return _back(order, "items")
+    if filled.answers:
+        answers = "; ".join(f"{q} {a}" for q, a in filled.answers)
+        order.notes = (order.notes + "\n" if order.notes else "") + f"Customer sheet: {answers}"
+    message = apply_groups(order, groups, request.form.get("mode") == "replace", len(filled.players))
+    audit("order", order.id, "size_sheet", message[:500])
+    db.session.commit()
+    _sheet_path(token).unlink(missing_ok=True)
     flash(message, "success")
     return _back(order, "items")
+
+
+# ---------------------------------------------------------------- vendor production sheet
+
+@bp.get("/orders/<int:order_id>/production-sheet/<int:vendor_id>")
+def production_sheet_download(order_id: int, vendor_id: int):
+    order = db.get_or_404(Order, order_id)
+    vendor = db.get_or_404(Vendor, vendor_id)
+    if not production_sheet.vendor_items(order, vendor):
+        abort(404)
+    name = re.sub(r"[^A-Za-z0-9 _-]", "", f"{order.number} {vendor.name} - production sheet").strip()
+    return send_file(BytesIO(production_sheet.build(order, vendor, get_scale())), as_attachment=True,
+                     download_name=f"{name}.xlsx",
+                     mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 
 
 @bp.post("/items/<int:item_id>/sizes/clear")

@@ -1,6 +1,69 @@
 <datalist id="size-scale">{% for s in scale %}<option value="{{ s }}">{% endfor %}</datalist>
 <div class="row g-3">
   <div class="col-xl-8">
+    <div class="card mb-3" id="customer-sheet">
+      <div class="card-body py-2">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+          <span class="fw-semibold">Customer size sheet</span>
+          <span class="d-flex gap-2">
+            <button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="collapse" data-bs-target="#sheet-download">Download sheet for the customer</button>
+            <button class="btn btn-sm btn-brand" type="button" data-bs-toggle="collapse" data-bs-target="#sheet-upload">Upload filled sheet</button>
+          </span>
+        </div>
+        <div class="collapse" id="sheet-download">
+          <form method="get" action="{{ url_for('orders.customer_sheet_download', order_id=order.id) }}" class="mt-2">
+            <div class="row g-2">
+              <div class="col-md-4 small">
+                <label class="d-block"><input type="checkbox" name="jersey" value="1" {{ 'checked' if sheet.jersey }}> Name &amp; number on jersey</label>
+                <label class="d-block"><input type="checkbox" name="sleeve" value="1" {{ 'checked' if sheet.sleeve }}> Sleeve column (Half / Full)</label>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label">Bottoms</label>
+                <select name="bottom" class="form-select form-select-sm">
+                  {% for value, label in [('', 'None (T-shirts only)'), ('Track pants', 'Track pants'), ('Shorts', 'Shorts')] %}
+                    <option value="{{ value }}" {{ 'selected' if sheet.bottom == value }}>{{ label }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label">Subtitle</label>
+                <input name="subtitle" class="form-control form-control-sm" value="{{ sheet.subtitle }}">
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">T-shirt size chart</label>
+                <select name="top_chart" class="form-select form-select-sm">
+                  <option value="">Sizes only (no measurements)</option>
+                  {% for c in top_charts %}<option value="{{ c.id }}" {{ 'selected' if sheet.top_chart == c.id }}>{{ c.label }}</option>{% endfor %}
+                </select>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label">Bottoms size chart</label>
+                <select name="bottom_chart" class="form-select form-select-sm">
+                  <option value="">Sizes only (no measurements)</option>
+                  {% for c in bottom_charts %}<option value="{{ c.id }}" {{ 'selected' if sheet.bottom_chart == c.id }}>{{ c.label }}</option>{% endfor %}
+                </select>
+              </div>
+              <div class="col-12">
+                <label class="form-label">Questions at the top (one per line: Question | option, option)</label>
+                <textarea name="questions" rows="2" class="form-control form-control-sm font-monospace">{{ sheet.questions }}</textarea>
+              </div>
+            </div>
+            <div class="d-flex justify-content-between align-items-center mt-2">
+              <span class="small text-muted">Size charts are set per vendor in Directory → Vendors → Size charts.</span>
+              <button class="btn btn-sm btn-brand">Download Excel</button>
+            </div>
+          </form>
+        </div>
+        <div class="collapse" id="sheet-upload">
+          <form method="post" enctype="multipart/form-data" action="{{ url_for('orders.customer_sheet_upload', order_id=order.id) }}" class="d-flex gap-2 mt-2">
+            <input type="file" name="file" accept=".xlsx,.xlsm,.csv" class="form-control form-control-sm" required aria-label="Filled size sheet">
+            <button class="btn btn-sm btn-brand text-nowrap">Upload and preview</button>
+          </form>
+          <p class="small text-muted mt-1 mb-0">You will see the players, size counts and checks first. Nothing is added until you confirm.</p>
+        </div>
+      </div>
+    </div>
+
     <div class="card mb-3 border-warning-subtle" id="player-list">
       <div class="card-body py-2">
         <div class="d-flex justify-content-between align-items-center">

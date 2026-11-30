@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}Size charts · {{ vendor.name }}{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="page-title">Size charts · {{ vendor.name }}</h1>
+  <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('directory.index', tab='vendors') }}">← Vendors</a>
+</div>
+<p class="small text-muted" style="max-width: 900px">
+  This vendor's sizes and measurements. They are used for the size dropdowns and size chart on the customer size sheet,
+  and for the size names on the vendor production sheet. Children's sizes (e.g. 4-5 Yrs) are kept as written; 2XL and XXL count as the same size.
+</p>
+
+<div class="row g-3">
+  {% for c in vendor.size_charts %}
+  <div class="col-xl-6">
+    <div class="card h-100">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-start mb-2">
+          <h2 class="card-title mb-0">{{ c.name }} <span class="status {{ 'st-progress' if c.kind == 'top' else 'st-partial' }} ms-1">{{ 'Top (T-shirt / jersey)' if c.kind == 'top' else 'Bottom (track / shorts)' }}</span></h2>
+          <form method="post" action="{{ url_for('directory.chart_delete', chart_id=c.id) }}" data-confirm="Remove size chart {{ c.name }}?"><button class="btn btn-sm btn-link text-muted p-0">Remove</button></form>
+        </div>
+        <table class="table table-sm">
+          <thead><tr><th>Size</th>{% for m in c.measures %}<th class="num">{{ m }}</th>{% endfor %}</tr></thead>
+          <tbody>{% for r in c.rows %}<tr><td class="fw-semibold">{{ r.size }}</td>{% for v in r.values %}<td class="num">{{ v }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+        </table>
+        <details>
+          <summary class="small">Edit this chart</summary>
+          <form method="post" action="{{ url_for('directory.chart_update', chart_id=c.id) }}" class="mt-2">
+            <div class="d-flex gap-2 mb-2">
+              <input name="name" class="form-control form-control-sm" value="{{ c.name }}" required>
+              <select name="kind" class="form-select form-select-sm" style="max-width: 210px">
+                <option value="top" {{ 'selected' if c.kind == 'top' }}>Top (T-shirt / jersey)</option>
+                <option value="bottom" {{ 'selected' if c.kind == 'bottom' }}>Bottom (track / shorts)</option>
+              </select>
+            </div>
+            <textarea name="rows" rows="8" class="form-control form-control-sm font-monospace mb-2">{{ chart_text(c) }}</textarea>
+            <button class="btn btn-sm btn-brand">Save chart</button>
+          </form>
+        </details>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+
+  <div class="col-xl-6">
+    <div class="card">
+      <div class="card-body">
+        <h2 class="card-title">Add a size chart</h2>
+        <div class="d-flex gap-2 flex-wrap mb-3">
+          {% for key, (name, kind, _) in presets.items() %}
+            <form method="post" action="{{ url_for('directory.chart_new', vendor_id=vendor.id) }}"><input type="hidden" name="preset" value="{{ key }}">
+              <button class="btn btn-sm btn-outline-secondary">+ {{ name }}{{ ' (Print Tees sheet)' if key == 'cotton_tee' else ' (full set sheet)' }}</button></form>
+          {% endfor %}
+        </div>
+        <form method="post" action="{{ url_for('directory.chart_new', vendor_id=vendor.id) }}">
+          <div class="d-flex gap-2 mb-2">
+            <input name="name" class="form-control form-control-sm" placeholder="Chart name, e.g. Polo T-shirt" required>
+            <select name="kind" class="form-select form-select-sm" style="max-width: 210px">
+              <option value="top">Top (T-shirt / jersey)</option><option value="bottom">Bottom (track / shorts)</option>
+            </select>
+          </div>
+          <textarea name="rows" rows="7" class="form-control form-control-sm font-monospace mb-2" required
+                    placeholder="Copy the chart from Excel (with its header) and paste here:&#10;Size	Chest	Length&#10;S	38	26&#10;M	40	27"></textarea>
+          <button class="btn btn-sm btn-brand">Add chart</button>
+        </form>
+        <p class="small text-muted mt-2 mb-0">The presets use the values from your two sheets; edit them after adding if this vendor's numbers differ.</p>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

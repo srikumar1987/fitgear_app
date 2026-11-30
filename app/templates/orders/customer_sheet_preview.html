@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}Check size sheet · {{ order.number }}{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-2">
+  <h1 class="page-title">{{ order.number }} · check the customer's size sheet</h1>
+  <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('orders.detail', order_id=order.id, tab='items') }}">Cancel</a>
+</div>
+<p class="small text-muted">
+  {{ filled.players|length }} players read{% if filled.team %} for <strong>{{ filled.team }}</strong>{% endif %}.
+  {% if filled.skipped_examples %}{{ filled.skipped_examples }} example rows (Virat Kohli, MS Dhoni, Rohit Sharma) were left out.{% endif %}
+  Nothing is added until you click <strong>Add to order</strong>.
+</p>
+
+<div class="row g-3">
+  <div class="col-xl-8">
+    <form method="get" class="card mb-3"><div class="card-body py-2 d-flex gap-2 align-items-end flex-wrap">
+      <div><label class="form-label">T-shirt items are named</label>
+        <input name="jersey_item" class="form-control form-control-sm" value="{{ base }}"></div>
+      <div><label class="form-label">Bottoms item is named</label>
+        <input name="bottom_item" class="form-control form-control-sm" value="{{ bottom }}"></div>
+      <button class="btn btn-sm btn-outline-secondary">Update preview</button>
+      <span class="small text-muted">Sleeves split T-shirts into items, e.g. “{{ base }}, Half sleeve”.</span>
+    </div></form>
+
+    {% for name, rows in groups.items() %}
+    <div class="card mb-3"><div class="card-body">
+      <h2 class="card-title">{{ name }} <span class="text-muted fw-normal small">· {{ rows|sum(attribute='qty') }} pcs ·
+        {{ 'adds to the existing item' if name.lower() in existing else 'new item' }}</span></h2>
+      <table class="table table-sm">
+        <thead><tr><th>#</th><th>Name</th><th>Number</th><th>Size</th><th class="num">Qty</th></tr></thead>
+        <tbody>{% for r in rows %}<tr><td class="text-muted">{{ loop.index }}</td><td>{{ r.player_name }}</td><td>{{ r.number }}</td>
+          <td class="{{ 'text-overdue' if not r.size }}">{{ r.size or 'missing' }}</td><td class="num">{{ r.qty }}</td></tr>{% endfor %}</tbody>
+      </table>
+    </div></div>
+    {% else %}
+    <div class="card"><div class="empty">No players found in the sheet.</div></div>
+    {% endfor %}
+  </div>
+
+  <div class="col-xl-4">
+    {% include "orders/_sizes_summary_static.html" %}
+    {% if filled.answers %}
+    <div class="card mb-3"><div class="card-body">
+      <h2 class="card-title">Customer's answers</h2>
+      <ul class="small mb-1">{% for q, a in filled.answers %}<li>{{ q }} <strong>{{ a }}</strong></li>{% endfor %}</ul>
+      <p class="small text-muted mb-0">These are added to the order notes.</p>
+    </div></div>
+    {% endif %}
+    {% if groups %}
+    <form method="post" class="card" data-confirm="Add {{ filled.players|length }} players to {{ order.number }}?"><div class="card-body">
+      <input type="hidden" name="jersey_item" value="{{ base }}"><input type="hidden" name="bottom_item" value="{{ bottom }}">
+      <label class="small d-block"><input type="radio" name="mode" value="append" checked> Add to existing size rows</label>
+      <label class="small d-block mb-2"><input type="radio" name="mode" value="replace"> Replace the size rows of these items</label>
+      <button class="btn btn-brand w-100">Add to order</button>
+    </div></form>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
