@@ -419,6 +419,22 @@ class OldOrder(db.Model):
     source = db.relationship("OldImport", back_populates="orders")
 
 
+class OrderDriveSheet(db.Model):
+    """The order's folder and customer size sheet in Google Drive."""
+
+    __tablename__ = "order_drive_sheet"
+    id = db.Column(db.Integer, primary_key=True)
+    order_id = db.Column(db.Integer, db.ForeignKey("orders.id"), nullable=False, unique=True)
+    folder_id = db.Column(db.String(100), nullable=False)
+    file_id = db.Column(db.String(100), nullable=False)
+    permission_id = db.Column(db.String(100), nullable=False, default="")
+    link = db.Column(db.String(300), nullable=False)
+    editable = db.Column(db.Boolean, nullable=False, default=True)
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.now)
+
+    order = db.relationship("Order", backref=db.backref("drive_sheet", uselist=False, cascade="all, delete-orphan"))
+
+
 class AuditLog(db.Model):
     __tablename__ = "audit_log"
     id = db.Column(db.Integer, primary_key=True)

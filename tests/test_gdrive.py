@@ -88,6 +88,19 @@ class FakeGoogle:
             return ok({"error": {"code": 403, "message": "Request had insufficient authentication scopes.",
                                  "status": "PERMISSION_DENIED"}}, 403)
         rest = parsed.path[len("/drive/v3/files"):]
+        if "/permissions" in rest:
+            fid = rest.split("/")[1]
+            perm = json.loads(data)
+            if method == "POST":
+                self.files[fid].setdefault("permissions", {})["p1"] = perm
+                return ok({"id": "p1"})
+            self.files[fid]["permissions"][rest.split("/")[3]].update(perm)
+            return ok({"id": rest.split("/")[3]})
+        if rest.endswith("/export"):
+            fid = rest.split("/")[1]
+            if fid not in self.files:
+                return ok({}, 404)
+            return 200, {}, self.files[fid].get("export", self.files[fid].get("content", b""))
         if method == "POST":
             meta = json.loads(data)
             fid = self._id()

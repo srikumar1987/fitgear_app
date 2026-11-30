@@ -102,6 +102,16 @@
             <dd class="col-sm-8">{% if drive.sheets %}<span class="text-paid">Allowed</span> (for Old reports import){% else %}<span class="text-soon">Not allowed</span>. Disconnect and connect again, and tick the Google Sheets box{% endif %}</dd>
           </dl>
           {% if drive.last_error %}<div class="alert alert-danger py-2 small">Last upload failed: {{ drive.last_error }}</div>{% endif %}
+          <form method="post" action="{{ url_for('settings.drive_orders_folder') }}" class="border rounded p-2 mb-2 bg-light">
+            <label class="form-label" for="orders-folder">Main folder for customer size sheets</label>
+            <div class="d-flex gap-2">
+              <input id="orders-folder" name="name" class="form-control form-control-sm" value="{{ orders_folder }}">
+              <button class="btn btn-sm btn-outline-secondary text-nowrap">Save</button>
+              {% if orders_root.link %}<a class="btn btn-sm btn-outline-secondary text-nowrap" href="{{ orders_root.link }}" target="_blank">Open in Drive</a>{% endif %}
+            </div>
+            <div class="small text-muted mt-1">Each order gets a folder inside it named <em>Team_Month_Year</em> (e.g. Kingslee_Nov_2026) with the size sheet, editable by anyone with the link.
+              The app creates this main folder itself (Google only lets it use folders it made); you can then move it anywhere in your Drive and it keeps working.</div>
+          </form>
           <p class="small text-muted">Every backup (on start, daily and on stop) and every new design file is uploaded automatically. Drive keeps the last 30 backups.</p>
           <div class="d-flex gap-2">
             <form method="post" action="{{ url_for('settings.gdrive_sync') }}"><button class="btn btn-sm btn-brand">Upload now</button></form>

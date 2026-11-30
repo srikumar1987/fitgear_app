@@ -14,10 +14,10 @@ from flask import (
 from sqlalchemy import select
 from werkzeug.security import check_password_hash
 
-from .. import db, gdrive
+from .. import db, drive_sheets, gdrive
 from ..backup import backup_dir, check_backup_dir, custom_backup_dir, is_new_backup, list_backups, make_backup
 from ..export import build_workbook
-from ..models import Admin, Customer, Order, audit, set_setting
+from ..models import Admin, Customer, Order, audit, get_setting, set_setting
 from ..restore import RestoreError, restore_database
 from ..sizes import get_scale, normalise_size
 from .auth import MIN_PASSWORD, hash_password
@@ -36,6 +36,8 @@ def index():
         backup_dir=backup_dir(current_app), custom_dir=custom_backup_dir(),
         default_dir=current_app.config["BACKUP_DIR"], data_dir=current_app.config["DATA_DIR"],
         drive=gdrive.status(_data_dir()), app_url=request.host_url,
+        orders_folder=get_setting("drive_orders_folder") or drive_sheets.DEFAULT_ROOT,
+        orders_root=drive_sheets.root_status(_data_dir()),
     )
 
 
@@ -127,6 +129,22 @@ def export():
 
 def _data_dir() -> Path:
     return Path(current_app.config["DATA_DIR"])
+
+
+@bp.post("/settings/drive-orders-folder")
+def drive_orders_folder():
+    name = re.sub(r"[\\/:*?\"<>|]", " ", request.form.get("name", "")).strip()[:100] or drive_sheets.DEFAULT_ROOT
+    set_setting("drive_orders_folder", name)
+    db.session.commit()
+    message = f"Order folders will go in the Google Drive folder '{name}'."
+    if gdrive.is_connected(_data_dir()):
+        try:
+            drive_sheets.root_folder(_data_dir(), name)
+            message += " The folder is ready in your Drive."
+        except gdrive.DriveError as exc:
+            message += f" (Could not create it yet: {exc})"
+    flash(message, "success")
+    return redirect(url_for("settings.index", _anchor="gdrive"))
 
 
 @bp.post("/settings/gdrive/client")

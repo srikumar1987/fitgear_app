@@ -11,12 +11,12 @@ from uuid import uuid4
 from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, send_file, url_for
 from sqlalchemy import func, or_, select
 
-from .. import customer_sheet, db, production_sheet
+from .. import customer_sheet, db, drive_sheets, gdrive, production_sheet
 from ..formatting import format_inr
 from ..models import (
     ALLOCATION_STATUSES, FILE_KINDS, ORDER_STATUSES, PAYMENT_MODES, PRICE_TYPES, ZERO,
-    Adjustment, AllocationLine, Customer, SizeChart, Order, OrderItem, Quotation, SizeRow, Transaction, Vendor, VendorAllocation, audit,
-    to_decimal,
+    Adjustment, AllocationLine, Customer, OrderDriveSheet, SizeChart, Order, OrderItem, Quotation, SizeRow, Transaction, Vendor, VendorAllocation, audit,
+    get_setting, to_decimal,
 )
 from ..money import alloc_due, alloc_paid, customer_payment_type, order_money
 from ..sizes import (
@@ -187,7 +187,9 @@ def detail(order_id: int):
     if tab == "items":
         scale = get_scale()
         ctx.update(scale=scale, summary=size_summary(order, scale), warnings=validate_order(order, scale),
-                   sheet=customer_sheet_defaults(order), top_charts=_charts("top"), bottom_charts=_charts("bottom"))
+                   sheet=customer_sheet_defaults(order), top_charts=_charts("top"), bottom_charts=_charts("bottom"),
+                   drive_connected=gdrive.is_connected(_drive_dir()),
+                   drive_folder=drive_sheets.order_folder_name(order))
     elif tab == "quotation":
         lines = quotation_lines(order)
         notes = order.quotations[-1].notes if order.quotations else ""
@@ -429,16 +431,13 @@ def _parse_questions(raw: str) -> list[tuple[str, list[str]]]:
     return questions
 
 
-@bp.get("/orders/<int:order_id>/customer-sheet")
-def customer_sheet_download(order_id: int):
-    order = db.get_or_404(Order, order_id)
-    args = request.args
+def _sheet_bytes(order: Order, args) -> bytes:
     bottom = args.get("bottom", "")
     bottom = bottom if bottom in ("Track pants", "Shorts") else ""
     scale = get_scale()
     top_chart = get_by_id(SizeChart, args.get("top_chart"))
     bottom_chart = get_by_id(SizeChart, args.get("bottom_chart")) if bottom else None
-    opts = customer_sheet.SheetOptions(
+    return customer_sheet.build(customer_sheet.SheetOptions(
         team=order.customer.name,
         title=f"TEAM LIST: {order.title.upper()}"[:60],
         subtitle=text(args.get("subtitle")),
@@ -446,10 +445,79 @@ def customer_sheet_download(order_id: int):
         top_chart=customer_sheet.chart_from(top_chart, scale, "T-Shirt: size chart"),
         bottom_chart=customer_sheet.chart_from(bottom_chart, scale, f"{bottom}: size chart") if bottom else None,
         questions=_parse_questions(args.get("questions", "")),
-    )
-    name = re.sub(r"[^A-Za-z0-9 _-]", "", f"{order.number} {order.customer.name} - size sheet").strip()
-    return send_file(BytesIO(customer_sheet.build(opts)), as_attachment=True, download_name=f"{name}.xlsx",
+    ))
+
+
+def _sheet_name(order: Order) -> str:
+    return re.sub(r"[^A-Za-z0-9 _-]", "", f"{order.number} {order.customer.name} - size sheet").strip()
+
+
+@bp.get("/orders/<int:order_id>/customer-sheet")
+def customer_sheet_download(order_id: int):
+    order = db.get_or_404(Order, order_id)
+    return send_file(BytesIO(_sheet_bytes(order, request.args)), as_attachment=True,
+                     download_name=f"{_sheet_name(order)}.xlsx",
                      mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
+
+def _drive_dir() -> Path:
+    return Path(current_app.config["DATA_DIR"])
+
+
+@bp.post("/orders/<int:order_id>/drive-sheet")
+def drive_sheet_create(order_id: int):
+    """Create <Team>_<Mon>_<Year> in the main Drive folder, put the size sheet in it, share it (anyone can edit)."""
+    order = db.get_or_404(Order, order_id)
+    try:
+        info = drive_sheets.create_sheet(_drive_dir(), get_setting("drive_orders_folder") or drive_sheets.DEFAULT_ROOT,
+                                         drive_sheets.order_folder_name(order), _sheet_name(order),
+                                         _sheet_bytes(order, request.form))
+    except gdrive.DriveError as exc:
+        flash(f"Could not create the sheet in Google Drive: {exc}", "danger")
+        return _back(order, "items", "customer-sheet")
+    if order.drive_sheet:
+        db.session.delete(order.drive_sheet)
+        db.session.flush()
+    db.session.add(OrderDriveSheet(order=order, **info))
+    audit("order", order.id, "drive_sheet", info["link"])
+    db.session.commit()
+    flash("Size sheet created in Google Drive and shared: anyone with the link can edit. Copy the link below and "
+          "send it to the team.", "success")
+    return _back(order, "items", "customer-sheet")
+
+
+@bp.post("/orders/<int:order_id>/drive-sheet/read")
+def drive_sheet_read(order_id: int):
+    order = db.get_or_404(Order, order_id)
+    if not order.drive_sheet:
+        abort(404)
+    try:
+        content = drive_sheets.export_xlsx(_drive_dir(), order.drive_sheet.file_id)
+    except gdrive.DriveError as exc:
+        flash(str(exc), "danger")
+        return _back(order, "items", "customer-sheet")
+    token = uuid4().hex
+    (_sheet_dir() / f"sizes_{token}.xlsx").write_bytes(content)
+    return redirect(url_for("orders.customer_sheet_preview", order_id=order.id, token=token))
+
+
+@bp.post("/orders/<int:order_id>/drive-sheet/editable")
+def drive_sheet_editable(order_id: int):
+    order = db.get_or_404(Order, order_id)
+    sheet = order.drive_sheet
+    if not sheet:
+        abort(404)
+    editable = request.form.get("editable") == "1"
+    try:
+        drive_sheets.set_editable(_drive_dir(), sheet.file_id, sheet.permission_id, editable)
+    except gdrive.DriveError as exc:
+        flash(str(exc), "danger")
+        return _back(order, "items", "customer-sheet")
+    sheet.editable = editable
+    db.session.commit()
+    flash("The team can edit the size sheet again." if editable else
+          "The size sheet is now view-only for anyone with the link.", "success")
+    return _back(order, "items", "customer-sheet")
 
 
 def _sheet_dir() -> Path:

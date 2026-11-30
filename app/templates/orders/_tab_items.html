@@ -10,6 +10,27 @@
             <button class="btn btn-sm btn-brand" type="button" data-bs-toggle="collapse" data-bs-target="#sheet-upload">Upload filled sheet</button>
           </span>
         </div>
+        {% if order.drive_sheet %}
+        {% set ds = order.drive_sheet %}
+        <div class="border rounded p-2 mt-2 bg-light small">
+          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <span><strong>In Google Drive:</strong> folder {{ drive_folder }} ·
+              <span class="status {{ 'st-paid' if ds.editable else 'st-closed' }}">{{ 'Anyone with the link can edit' if ds.editable else 'View only' }}</span></span>
+            <span class="d-flex gap-2">
+              <a class="btn btn-sm btn-outline-secondary" href="{{ ds.link }}" target="_blank">Open sheet</a>
+              <form method="post" action="{{ url_for('orders.drive_sheet_editable', order_id=order.id) }}">
+                <input type="hidden" name="editable" value="{{ '0' if ds.editable else '1' }}">
+                <button class="btn btn-sm btn-outline-secondary">{{ 'Make view-only' if ds.editable else 'Allow editing again' }}</button></form>
+              <form method="post" action="{{ url_for('orders.drive_sheet_read', order_id=order.id) }}"><button class="btn btn-sm btn-brand">Read sizes from Drive</button></form>
+            </span>
+          </div>
+          <div class="d-flex gap-2 mt-2">
+            <input id="drive-link" class="form-control form-control-sm" readonly
+                   value="Hi {{ order.customer.name }}, please fill your team's sizes here: {{ ds.link }}">
+            <button class="btn btn-sm btn-outline-secondary text-nowrap" type="button" data-copy="drive-link">Copy message</button>
+          </div>
+        </div>
+        {% endif %}
         <div class="collapse" id="sheet-download">
           <form method="get" action="{{ url_for('orders.customer_sheet_download', order_id=order.id) }}" class="mt-2">
             <div class="row g-2">
@@ -48,9 +69,16 @@
                 <textarea name="questions" rows="2" class="form-control form-control-sm font-monospace">{{ sheet.questions }}</textarea>
               </div>
             </div>
-            <div class="d-flex justify-content-between align-items-center mt-2">
+            <div class="d-flex justify-content-between align-items-center mt-2 flex-wrap gap-2">
               <span class="small text-muted">Size charts are set per vendor in Directory → Vendors → Size charts.</span>
-              <button class="btn btn-sm btn-brand">Download Excel</button>
+              <span class="d-flex gap-2">
+                <button class="btn btn-sm btn-outline-secondary">Download Excel</button>
+                {% if drive_connected %}
+                <button class="btn btn-sm btn-brand" formmethod="post" formaction="{{ url_for('orders.drive_sheet_create', order_id=order.id) }}"
+                        onclick="return confirm('Create folder {{ drive_folder }} in Google Drive with this size sheet, editable by anyone with the link?')">
+                  {{ 'Create again in Google Drive' if order.drive_sheet else 'Create in Google Drive and share' }}</button>
+                {% endif %}
+              </span>
             </div>
           </form>
         </div>
