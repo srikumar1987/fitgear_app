@@ -7,6 +7,7 @@ from openpyxl import Workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter as L
 
+from .business import contact_line
 from .formatting import format_date
 from .sizes import BLANK, normalise_size, validate_order
 
@@ -53,7 +54,7 @@ def build(order, vendor, scale: list[str]) -> bytes:
     ws.row_dimensions[1].height = 32
     info = [("Vendor", vendor.name), ("Order", f"{order.number} · {order.title}"), ("Team", order.customer.name),
             ("Order date", format_date(order.order_date)), ("Required by", format_date(order.delivery_date)),
-            ("Contact", "TUR fitgear")]
+            ("Contact", contact_line())]
     r = 3
     for label, value in info:
         _style(ws.cell(r, 1, label), bold=True, color=GREY, border=False)

@@ -170,6 +170,7 @@
             {% if item.sizes %}
             <form method="post" action="{{ url_for('orders.size_clear', item_id=item.id) }}" data-confirm="Remove all {{ item.sizes|length }} size rows from {{ item.name }}?"><button class="btn btn-sm btn-link text-danger">Clear</button></form>
             {% endif %}
+            <form method="post" action="{{ url_for('extras.save_item_template', item_id=item.id) }}"><button class="btn btn-sm btn-link text-muted" title="Reuse this item (name, details, price) in other orders">Save as template</button></form>
             <form method="post" action="{{ url_for('orders.item_delete', item_id=item.id) }}" data-confirm="Delete item {{ item.name }} with its sizes and vendor allocations?"><button class="btn btn-sm btn-link text-muted">Delete item</button></form>
           </div>
         </div>
@@ -215,7 +216,13 @@
         <form method="post" action="{{ url_for('orders.item_new', order_id=order.id) }}" class="row g-2 align-items-end">
           <div class="col-md-4">
             <label class="form-label">Item</label>
-            <input name="name" class="form-control form-control-sm" required placeholder="e.g. Jersey, half sleeve" {{ 'autofocus' if not order.items }}>
+            <input name="name" class="form-control form-control-sm" placeholder="e.g. Jersey, half sleeve" {{ 'autofocus' if not order.items }}>
+            {% if item_templates %}
+            <select name="template" class="form-select form-select-sm mt-1" aria-label="Item template">
+              <option value="">…or pick a saved item</option>
+              {% for t in item_templates %}<option value="{{ t.name }}">{{ t.name }}{% if t.attributes %} · {{ t.attributes|truncate(30) }}{% endif %}</option>{% endfor %}
+            </select>
+            {% endif %}
           </div>
           <div class="col-md-3">
             <label class="form-label">Pricing</label>

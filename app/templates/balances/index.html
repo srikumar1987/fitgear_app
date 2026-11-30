@@ -66,6 +66,8 @@
         <td class="text-end text-nowrap" onclick="event.stopPropagation()">
           {% if collect %}
             <a class="btn btn-sm btn-brand" href="{{ url_for('payments.receive', customer_id=r.party.id) }}">Receive</a>
+            {% if r.balance > 0 %}<a class="btn btn-sm btn-outline-success" target="_blank" title="Send a payment reminder on WhatsApp"
+               href="{{ wa(r.party.phone, 'Hi ' ~ r.party.name ~ ', a gentle reminder: the balance for your order(s) with ' ~ business().name ~ ' is ' ~ (r.balance|inr) ~ '.' ~ (' UPI: ' ~ business().upi ~ '.' if business().upi else '') ~ ' Thank you!') }}">Remind</a>{% endif %}
             <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('payments.customer_statement', customer_id=r.party.id) }}">Statement</a>
           {% else %}
             <a class="btn btn-sm btn-brand" href="{{ url_for('payments.pay', vendor_id=r.party.id) }}">Pay</a>

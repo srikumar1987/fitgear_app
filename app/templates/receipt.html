@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Receipt · {{ order.number }}</title>
+<link rel="icon" href="{{ url_for('static', filename='img/turtle.png') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap.min.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}"></head>
+<body class="quote-page"><div class="quote-share">
+  {% set text = 'Hi ' ~ order.customer.name ~ ', we received ' ~ (t.amount|inr) ~ ' on ' ~ (t.date|d) ~ ' for ' ~ order.title ~ ' (' ~ order.number ~ '). Balance: ' ~ (m.outstanding|inr) ~ '. Thank you! ' ~ business.name %}
+  <div class="d-flex gap-2 justify-content-center flex-wrap mb-2 no-print">
+    <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('orders.detail', order_id=order.id, tab='payments') }}">← Back to order</a>
+    <button class="btn btn-sm btn-brand" onclick="window.print()">Print / Save as PDF</button>
+    <a class="btn btn-sm btn-outline-success" target="_blank" href="{{ wa(order.customer.phone, text) }}">Send on WhatsApp</a>
+  </div>
+  <p class="small text-muted text-center no-print mb-2">Snap the card with <strong>Win + Shift + S</strong> and paste it into the chat.</p>
+  <div class="quote-card">
+    <div class="qc-head">
+      <img src="{{ url_for('static', filename='img/logo.png') }}" alt="{{ business.name }}" class="qc-logo">
+      <div class="text-end"><div class="qc-title">PAYMENT RECEIPT</div><div class="qc-meta">{{ order.number }}{% if t.receipt_ref %} · {{ t.receipt_ref }}{% endif %}</div><div class="qc-meta">{{ t.date|d }}</div></div>
+    </div>
+    <div class="qc-to"><div class="qc-label">Received from</div><div class="qc-customer">{{ order.customer.name }}</div><div class="qc-order">{{ order.title }}</div></div>
+    <div class="qc-total"><span>Amount received</span><strong>{{ t.amount|inr }}</strong></div>
+    <table class="qc-table">
+      <tbody>
+        <tr><td>Mode</td><td class="num">{{ t.mode or '-' }}{% if t.note %} · {{ t.note }}{% endif %}</td></tr>
+        <tr><td>Order total</td><td class="num">{{ m.billed|inr }}</td></tr>
+        <tr><td>Paid so far</td><td class="num">{{ m.received_net|inr }}</td></tr>
+        <tr><td><strong>Balance</strong></td><td class="num qc-amount">{{ m.outstanding|inr }}</td></tr>
+      </tbody>
+    </table>
+    <div class="qc-foot"><img src="{{ url_for('static', filename='img/turtle.png') }}" alt="" class="qc-turtle">
+      <span>Thank you · <strong>{{ business.name }}</strong>{% if business.phone %} · {{ business.phone }}{% endif %}{% if business.upi and m.outstanding > 0 %} · UPI: {{ business.upi }}{% endif %}</span></div>
+  </div>
+</div>
+<div id="save-indicator" class="save-indicator" role="status"></div>
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body></html>

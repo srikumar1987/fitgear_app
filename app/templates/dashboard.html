@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<h1 class="page-title mb-3">Dashboard</h1>
+<div class="metric-row mb-3">
+  <a class="metric text-decoration-none text-reset" href="{{ url_for('balances.index', tab='collect') }}"><div class="label">To collect</div><div class="value text-paid">{{ to_collect|inr }}</div></a>
+  <a class="metric text-decoration-none text-reset" href="{{ url_for('balances.index', tab='pay') }}"><div class="label">To pay vendors</div><div class="value text-overdue">{{ to_pay|inr }}</div></a>
+  <div class="metric"><div class="label">Billed this month</div><div class="value">{{ month_billed|inr }}</div></div>
+  <div class="metric"><div class="label">Profit this month</div><div class="value">{{ month_profit|inr }}</div></div>
+</div>
+<div class="chips mb-3">
+  {% for s, n in counts.items() %}<a class="chip" href="{{ url_for('orders.list_orders', status=s) }}">{{ s }} <span class="count">{{ n }}</span></a>{% endfor %}
+</div>
+<div class="row g-3">
+  {% macro card(title, empty) %}<div class="col-lg-6"><div class="card h-100"><div class="card-body"><h2 class="card-title">{{ title }}</h2>{{ caller() }}</div></div></div>{% endmacro %}
+  {% call card('Deliveries due in 7 days (or late)') %}
+    {% for o, m in deliveries %}<a class="d-flex justify-content-between border-bottom py-1 small text-decoration-none text-reset" href="{{ url_for('orders.detail', order_id=o.id) }}">
+      <span>{{ o.number }} · {{ o.title }} <span class="text-muted">· {{ o.customer.name }}</span></span><span class="{{ o.delivery_date|due_class }}">{{ o.delivery_date|due_label }}</span></a>
+    {% else %}<p class="small text-muted mb-0">Nothing due this week.</p>{% endfor %}
+  {% endcall %}
+  {% call card('Customer payments overdue') %}
+    {% for o, m in overdue %}<div class="d-flex justify-content-between align-items-center border-bottom py-1 small">
+      <a class="text-reset text-decoration-none" href="{{ url_for('orders.detail', order_id=o.id, tab='payments') }}">{{ o.number }} · {{ o.customer.name }} <span class="text-overdue">{{ m.outstanding|inr }} · {{ o.due_date|due_label }}</span></a>
+      <a class="btn btn-sm btn-outline-success py-0" target="_blank" href="{{ wa(o.customer.phone, 'Hi ' ~ o.customer.name ~ ', a gentle reminder: the balance for ' ~ o.title ~ ' is ' ~ (m.outstanding|inr) ~ '.' ~ (' UPI: ' ~ business().upi ~ '.' if business().upi else '') ~ ' Thank you!') }}">Remind</a></div>
+    {% else %}<p class="small text-muted mb-0">No overdue payments.</p>{% endfor %}
+  {% endcall %}
+  {% call card('Vendor payments due in 7 days') %}
+    {% for a, due in vendor_due %}<a class="d-flex justify-content-between border-bottom py-1 small text-decoration-none text-reset" href="{{ url_for('orders.detail', order_id=a.item.order_id, tab='vendors') }}">
+      <span>{{ a.vendor.name }} · {{ a.item.order.number }} {{ a.item.name }}</span><span class="{{ a.effective_due_date|due_class }}">{{ due|inr }} · {{ a.effective_due_date|due_label }}</span></a>
+    {% else %}<p class="small text-muted mb-0">Nothing due to vendors this week.</p>{% endfor %}
+  {% endcall %}
+  {% call card('Waiting on the customer') %}
+    {% for o in awaiting %}<a class="d-block border-bottom py-1 small text-decoration-none text-reset" href="{{ url_for('orders.detail', order_id=o.id, tab='designs') }}">{{ o.number }} · {{ o.customer.name }}: <span class="text-soon">design not approved yet</span></a>{% endfor %}
+    {% for o in no_sizes %}<a class="d-block border-bottom py-1 small text-decoration-none text-reset" href="{{ url_for('orders.detail', order_id=o.id, tab='items') }}">{{ o.number }} · {{ o.customer.name }}: <span class="text-soon">sizes not received yet</span></a>{% endfor %}
+    {% if not awaiting and not no_sizes %}<p class="small text-muted mb-0">Nothing waiting.</p>{% endif %}
+  {% endcall %}
+</div>
+{% endblock %}

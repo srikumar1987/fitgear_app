@@ -49,6 +49,9 @@
     <strong>{{ total|inr }}</strong>
   </div>
 
+  {% if business().terms %}
+  <div class="qc-notes"><div class="qc-label">Terms</div><div style="white-space: pre-line">{{ business().terms }}</div></div>
+  {% endif %}
   {% if notes %}
   <div class="qc-notes col-notes">
     <div class="qc-label">Notes</div>
@@ -58,6 +61,6 @@
 
   <div class="qc-foot">
     <img src="{{ url_for('static', filename='img/turtle.png') }}" alt="" class="qc-turtle">
-    <span>Thank you for choosing <strong>TUR fitgear</strong></span>
+    <span>Thank you for choosing <strong>{{ business().name }}</strong>{% if business().phone %} · {{ business().phone }}{% endif %}{% if business().upi %} · UPI: {{ business().upi }}{% endif %}</span>
   </div>
 </div>

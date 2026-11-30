@@ -4,6 +4,38 @@
 <h1 class="page-title mb-3">Settings</h1>
 <div class="row g-3">
   <div class="col-lg-6">
+    <div class="card mb-3" id="business">
+      <div class="card-body">
+        <h2 class="card-title">Business details</h2>
+        <p class="small text-muted">Shown on quotations, receipts, statements and vendor sheets, and used in WhatsApp messages.</p>
+        {% set b = business() %}
+        <form method="post" action="{{ url_for('extras.save_business_details') }}" class="row g-2">
+          <div class="col-md-6"><label class="form-label">Business name</label><input name="name" class="form-control form-control-sm" value="{{ b.name }}"></div>
+          <div class="col-md-6"><label class="form-label">Phone / WhatsApp</label><input name="phone" class="form-control form-control-sm" value="{{ b.phone }}" placeholder="+91 98450 12345"></div>
+          <div class="col-md-6"><label class="form-label">Email</label><input name="email" class="form-control form-control-sm" value="{{ b.email }}"></div>
+          <div class="col-md-6"><label class="form-label">UPI ID</label><input name="upi" class="form-control form-control-sm" value="{{ b.upi }}" placeholder="name@bank"></div>
+          <div class="col-12"><label class="form-label">Address</label><textarea name="address" rows="2" class="form-control form-control-sm">{{ b.address }}</textarea></div>
+          <div class="col-12"><label class="form-label">Bank details (for statements)</label><textarea name="bank" rows="2" class="form-control form-control-sm">{{ b.bank }}</textarea></div>
+          <div class="col-12"><label class="form-label">Quotation terms</label><textarea name="terms" rows="2" class="form-control form-control-sm" placeholder="e.g. 50% advance, delivery 15 days after design approval">{{ b.terms }}</textarea></div>
+          <div class="col-12 text-end"><button class="btn btn-sm btn-brand">Save business details</button></div>
+        </form>
+      </div>
+    </div>
+
+    {% if item_templates %}
+    <div class="card mb-3">
+      <div class="card-body">
+        <h2 class="card-title">Item templates</h2>
+        {% for t in item_templates %}
+          <div class="d-flex justify-content-between align-items-center border-bottom py-1 small">
+            <span>{{ t.name }}{% if t.attributes %} <span class="text-muted">· {{ t.attributes }}</span>{% endif %} · {{ t.unit_price|inr }}</span>
+            <form method="post" action="{{ url_for('extras.delete_item_template') }}"><input type="hidden" name="name" value="{{ t.name }}"><button class="btn btn-sm btn-link text-muted p-0">Remove</button></form>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
     <div class="card mb-3">
       <div class="card-body">
         <h2 class="card-title">Size scale</h2>

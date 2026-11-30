@@ -53,7 +53,7 @@
         {% endfor %}
         </tbody>
       </table>
-      <p class="small text-muted mt-4 mb-0">TUR fitgear · Thank you!</p>
+      <p class="small text-muted mt-4 mb-0">{{ business().name }}{% if business().phone %} · {{ business().phone }}{% endif %}{% if business().upi %} · UPI: {{ business().upi }}{% endif %}{% if business().bank %}<br>{{ business().bank }}{% endif %} · Thank you!</p>
     </div>
   </div>
   <div class="col-lg-4 no-print">
@@ -61,6 +61,7 @@
       <h2 class="card-title">Text for WhatsApp</h2>
       <textarea id="wa-text" class="form-control form-control-sm font-monospace mb-2" rows="12" readonly>{{ whatsapp_text }}</textarea>
       <button class="btn btn-sm btn-brand" data-copy="wa-text">Copy text</button>
+      <a class="btn btn-sm btn-outline-success" target="_blank" href="{{ wa(party.phone, whatsapp_text) }}">Send on WhatsApp</a>
     </div></div>
   </div>
 </div>

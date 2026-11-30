@@ -17,6 +17,7 @@
     <a href="{{ url_for('balances.index') }}" class="brand"><img src="{{ url_for('static', filename='img/logo.png') }}" alt="TUR fitgear"></a>
     <nav>
       <a class="{{ 'active' if ep.startswith('balances') or ep.startswith('payments') }}" href="{{ url_for('balances.index') }}">Balances</a>
+      <a class="{{ 'active' if ep == 'extras.dashboard' }}" href="{{ url_for('extras.dashboard') }}">Dashboard</a>
       <a class="{{ 'active' if ep.startswith('orders') }}" href="{{ url_for('orders.list_orders') }}">Orders</a>
       <a class="{{ 'active' if ep.startswith('reports') }}" href="{{ url_for('reports.index') }}">Reports</a>
       <a class="{{ 'active' if ep.startswith('directory') }}" href="{{ url_for('directory.index') }}">Directory</a>

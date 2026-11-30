@@ -65,9 +65,9 @@ def create_app(test_config: dict | None = None) -> Flask:
     from . import models  # noqa: F401
     from .backup import backup_if_due, start_daily_timer
     from .formatting import register_filters
-    from .views import auth, balances, designs, directory, orders, payments, reports, settings
+    from .views import auth, balances, designs, directory, extras, orders, payments, reports, settings
 
-    for module in (auth, balances, designs, directory, orders, payments, reports, settings):
+    for module in (auth, balances, designs, directory, extras, orders, payments, reports, settings):
         app.register_blueprint(module.bp)
     register_filters(app)
 

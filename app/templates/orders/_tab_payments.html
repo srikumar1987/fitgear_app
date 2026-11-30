@@ -60,8 +60,9 @@
             <td class="num text-paid">{{ t.amount|inr if t.direction == 'in' }}</td>
             <td class="num text-overdue">{{ t.amount|inr if t.direction == 'out' }}</td>
             <td class="num text-muted">{{ running|inr }}</td>
-            <td class="text-end">
-              <form method="post" action="{{ url_for('orders.transaction_delete', transaction_id=t.id) }}" data-confirm="Delete this {{ t.type_label|lower }} of {{ t.amount|inr }} on {{ t.date|d }}?"><button class="btn btn-sm btn-link text-muted p-0" aria-label="Delete">✕</button></form>
+            <td class="text-end text-nowrap">
+              {% if t.party_type == 'customer' and t.direction == 'in' %}<a class="btn btn-sm btn-link p-0 me-2" href="{{ url_for('extras.receipt', transaction_id=t.id) }}" target="_blank">Receipt</a>{% endif %}
+              <form class="d-inline" method="post" action="{{ url_for('orders.transaction_delete', transaction_id=t.id) }}" data-confirm="Delete this {{ t.type_label|lower }} of {{ t.amount|inr }} on {{ t.date|d }}?"><button class="btn btn-sm btn-link text-muted p-0" aria-label="Delete">✕</button></form>
             </td>
           </tr>
         {% else %}

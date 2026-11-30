@@ -79,4 +79,6 @@ def register_filters(app) -> None:
         due_class=due_class,
         status_class=lambda s: STATUS_CLASSES.get(s, "st-neutral"),
     )
-    app.jinja_env.globals.update(today=date.today)
+    from .business import get_business, wa_link
+
+    app.jinja_env.globals.update(today=date.today, business=get_business, wa=wa_link)

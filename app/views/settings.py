@@ -15,6 +15,7 @@ from sqlalchemy import select
 from werkzeug.security import check_password_hash
 
 from .. import db, drive_sheets, gdrive
+from ..business import templates
 from ..backup import backup_dir, check_backup_dir, custom_backup_dir, is_new_backup, list_backups, make_backup
 from ..export import build_workbook
 from ..models import Admin, Customer, Order, audit, get_setting, set_setting
@@ -37,7 +38,7 @@ def index():
         default_dir=current_app.config["BACKUP_DIR"], data_dir=current_app.config["DATA_DIR"],
         drive=gdrive.status(_data_dir()), app_url=request.host_url,
         orders_folder=get_setting("drive_orders_folder") or drive_sheets.DEFAULT_ROOT,
-        orders_root=drive_sheets.root_status(_data_dir()),
+        orders_root=drive_sheets.root_status(_data_dir()), item_templates=templates(),
     )
 
 

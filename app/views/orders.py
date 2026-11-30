@@ -23,6 +23,7 @@ from ..sizes import (
     get_scale, is_bottom_wear, normalise_size, parse_paste, parse_player_list, size_summary, sleeve_label,
     validate_order,
 )
+from ..business import templates
 from .designs import remove_stored
 from .common import (
     apply_form, choice, date_or_none, error, get_by_id, int_min0, money, money_or_none, saved, text,
@@ -189,7 +190,7 @@ def detail(order_id: int):
         ctx.update(scale=scale, summary=size_summary(order, scale), warnings=validate_order(order, scale),
                    sheet=customer_sheet_defaults(order), top_charts=_charts("top"), bottom_charts=_charts("bottom"),
                    drive_connected=gdrive.is_connected(_drive_dir()),
-                   drive_folder=drive_sheets.order_folder_name(order))
+                   drive_folder=drive_sheets.order_folder_name(order), item_templates=templates())
     elif tab == "quotation":
         lines = quotation_lines(order)
         notes = order.quotations[-1].notes if order.quotations else ""
@@ -253,9 +254,14 @@ def strip(order_id: int):
 @bp.post("/orders/<int:order_id>/items/new")
 def item_new(order_id: int):
     order = db.get_or_404(Order, order_id)
-    item = OrderItem(order=order, name=text(request.form.get("name")), position=len(order.items))
+    template = next((t for t in templates() if t["name"] == request.form.get("template")), None)
+    item = OrderItem(order=order, name=text(request.form.get("name")) or (template or {}).get("name", ""),
+                     position=len(order.items))
     try:
-        apply_form(item, ITEM_FIELDS)
+        if template:
+            item.attributes, item.price_type = template["attributes"], template["price_type"]
+            item.unit_price, item.lump_amount = money(template["unit_price"]), money(template["lump_amount"])
+        apply_form(item, {k: v for k, v in ITEM_FIELDS.items() if not template or (request.form.get(k) and k != "price_type")})
     except ValueError as exc:
         flash(str(exc), "danger")
         return _back(order, "items")

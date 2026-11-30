@@ -13,6 +13,7 @@
   <div class="d-flex gap-2 justify-content-center flex-wrap mb-2 no-print">
     <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('orders.detail', order_id=order.id, tab='quotation') }}">← Back to order</a>
     <button class="btn btn-sm btn-brand" onclick="window.print()">Print / Save as PDF</button>
+    <a class="btn btn-sm btn-outline-success" target="_blank" href="{{ wa(order.customer.phone, 'Hi ' ~ order.customer.name ~ ', here is the quotation for ' ~ order.title ~ ': total ' ~ (total|inr) ~ '. ' ~ business().name) }}">Open WhatsApp chat</a>
   </div>
   <p class="small text-muted text-center no-print mb-2">To send on WhatsApp: press <strong>Win + Shift + S</strong>, select the card, then paste it into the chat.</p>
   {% include "orders/_quote_card.html" %}

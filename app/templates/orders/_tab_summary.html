@@ -68,6 +68,8 @@
       </div>
     </div>
     <div class="d-flex gap-2 justify-content-end">
+      <a class="btn btn-sm btn-outline-secondary" target="_blank" href="{{ wa(order.customer.phone, 'Hi ' ~ order.customer.name ~ ', your order ' ~ order.title ~ ' (' ~ order.number ~ ') is ready.' ~ (' Balance to pay: ' ~ (m.outstanding|inr) ~ '.' if m.outstanding > 0 else '') ~ (' UPI: ' ~ business().upi if business().upi and m.outstanding > 0 else '') ~ ' Thank you! ' ~ business().name) }}">WhatsApp: order ready</a>
+      <form method="post" action="{{ url_for('extras.repeat_order', order_id=order.id) }}" data-confirm="Create a new order for {{ order.customer.name }} with the same items, prices and vendors?"><button class="btn btn-sm btn-outline-secondary">Repeat order</button></form>
       <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('payments.customer_statement', customer_id=order.customer_id) }}">Customer statement</a>
       <form method="post" action="{{ url_for('orders.order_delete', order_id=order.id) }}" data-confirm="Delete {{ order.number }} completely? This cannot be undone.">
         <button class="btn btn-sm btn-outline-danger">Delete order</button>
