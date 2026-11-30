@@ -115,7 +115,7 @@ CHART_PRESETS = {
                    "6-7 Yrs\t26\t18.5\n8-9 Yrs\t28\t20\n10-11 Yrs\t30\t20.5\n12-13 Yrs\t32\t22.34\n14-15 Yrs\t34\t23.5\n"
                    "16-17 Yrs\t36\t24.5\nS\t38\t26\nM\t40\t27\nL\t42\t28\nXL\t44\t29\n2XL\t46\t30\n3XL\t48\t31\n"
                    "4XL\t50\t32\n5XL\t52\t33\n6XL\t54\t34"),
-    "jersey": ("Jersey", "top", "Size\tChest\n4-5 Yrs\t24\n5-6 Yrs\t26\n6-8 Yrs\t28\n8-10 Yrs\t30\n10-12 Yrs\t32\n"
+    "jersey": ("Sublimation jersey", "top", "Size\tChest\n4-5 Yrs\t24\n5-6 Yrs\t26\n6-8 Yrs\t28\n8-10 Yrs\t30\n10-12 Yrs\t32\n"
                "12-14 Yrs\t34\nXS\t36\nS\t38\nM\t40\nL\t42\nXL\t44\nXXL\t46\nXXXL\t48\n4XL\t50"),
     "track": ("Track pants", "bottom", "Size\tHip\n4-5 Yrs\t18\n5-6 Yrs\t20\n6-8 Yrs\t22\n8-10 Yrs\t24\n10-12 Yrs\t26\n"
               "12-14 Yrs\t28\nXS\t30\nS\t32\nM\t34\nL\t36\nXL\t38\nXXL\t40\nXXXL\t42\n4XL\t44"),

@@ -401,6 +401,12 @@ def _charts(kind: str) -> list[SizeChart]:
     return [c for c in db.session.scalars(select(SizeChart).order_by(SizeChart.vendor_id, SizeChart.id)) if c.kind == kind]
 
 
+FABRIC_WORDS = [  # (words in the item, words in the chart name): cotton and sublimation have different charts
+    (("cotton",), ("cotton",)),
+    (("sublimation", "dry-fit", "dry fit", "dryfit", "jersey", "polyester"), ("sublimation", "jersey", "dry")),
+]
+
+
 def _vendor_chart(items, kind: str, words: tuple = ()) -> SizeChart | None:
     for item in items:
         for alloc in item.allocations:
@@ -416,7 +422,11 @@ def customer_sheet_defaults(order: Order) -> dict:
     bottoms = [i for i in order.items if is_bottom_wear(i.name)]
     jersey = any("jersey" in i.name.lower() for i in tops) or not tops
     bottom = "Shorts" if any("short" in i.name.lower() for i in bottoms) else ("Track pants" if bottoms else "")
-    top_chart = _vendor_chart(tops, "top") or next(iter(_charts("top")), None)
+    top_text = " ".join(f"{i.name} {i.attributes}" for i in tops).lower()
+    fabric = next((words for key, words in FABRIC_WORDS if any(k in top_text for k in key)), ())
+    top_chart = (_vendor_chart(tops, "top", fabric)
+                 or next((c for c in _charts("top") if fabric and any(w in c.name.lower() for w in fabric)), None)
+                 or next(iter(_charts("top")), None))
     words = ("short",) if bottom == "Shorts" else ("track", "pant")
     bottom_chart = _vendor_chart(bottoms, "bottom", words) or next(
         (c for c in _charts("bottom") if any(w in c.name.lower() for w in words)), None)

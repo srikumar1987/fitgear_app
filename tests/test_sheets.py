@@ -64,7 +64,7 @@ def test_customer_sheet_layouts(client):
     client.post("/vendors/1/charts/new", data={"preset": "jersey"})
     client.post("/vendors/1/charts/new", data={"preset": "shorts"})
     page = client.get("/orders/1?tab=items").get_data(as_text=True)
-    assert "Customer size sheet" in page and "Raghu - Jersey · Jersey" in page
+    assert "Customer size sheet" in page and "Raghu - Jersey · Sublimation jersey" in page
 
     tees = _download(client, jersey="0", sleeve="0", bottom="", top_chart="1")
     assert _header(tees)[:3] == ["S.No", "Name", "T Shirt Size"] and "Track Size" not in _header(tees)
@@ -132,3 +132,16 @@ def test_production_sheet(client):
     assert client.get("/orders/1/production-sheet/2").status_code == 200        # Pants Co gets the pants
     client.post("/vendors/new", data={"name": "Unused"})
     assert client.get("/orders/1/production-sheet/3").status_code == 404
+
+
+def test_chart_picked_by_fabric(client):
+    _setup(client, items=("Cotton tees",))
+    client.post("/vendors/1/charts/new", data={"preset": "jersey"})
+    client.post("/vendors/1/charts/new", data={"preset": "cotton_tee"})
+    client.post("/items/1/allocations/new", data={"vendor_id": "1", "agreed_cost": "100"})
+    page = client.get("/orders/1?tab=items").get_data(as_text=True)
+    assert 'value="2" selected' in page                       # Cotton tee, not the first (sublimation) chart
+    client.post("/orders/1/items/new", data={"name": "Jersey", "attributes": "Sublimation", "price_type": "per_piece"})
+    client.post("/items/1/delete")
+    page = client.get("/orders/1?tab=items").get_data(as_text=True)
+    assert 'value="1" selected' in page
