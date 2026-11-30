@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Audit log{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="page-title">Audit log</h1>
+  <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('settings.index') }}">← Settings</a>
+</div>
+<div class="chips mb-3">
+  <a class="chip {{ 'active' if not entity }}" href="{{ url_for('insights.audit_log') }}">All</a>
+  {% for e in entities %}<a class="chip {{ 'active' if e == entity }}" href="{{ url_for('insights.audit_log', entity=e) }}">{{ e }}</a>{% endfor %}
+</div>
+<div class="table-card"><table class="table table-sm">
+  <thead><tr><th>When</th><th>What</th><th>Action</th><th>Details</th></tr></thead>
+  <tbody>{% for a in page.items %}<tr><td class="text-nowrap small">{{ a.ts.strftime('%d %b %Y %H:%M') }}</td>
+    <td class="small">{{ a.entity }}{% if a.entity_id %} #{{ a.entity_id }}{% endif %}</td><td class="small">{{ a.action }}</td><td class="small">{{ a.detail }}</td></tr>
+  {% else %}<tr><td colspan="4" class="text-muted">Nothing recorded yet.</td></tr>{% endfor %}</tbody>
+</table></div>
+{% if page.pages > 1 %}<div class="d-flex gap-2 mt-2 small">
+  {% if page.has_prev %}<a class="btn btn-sm btn-outline-secondary" href="{{ url_for('insights.audit_log', entity=entity or None, page=page.prev_num) }}">← Newer</a>{% endif %}
+  {% if page.has_next %}<a class="btn btn-sm btn-outline-secondary" href="{{ url_for('insights.audit_log', entity=entity or None, page=page.next_num) }}">Older →</a>{% endif %}
+</div>{% endif %}
+{% endblock %}

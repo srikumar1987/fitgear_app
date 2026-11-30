@@ -36,4 +36,5 @@ Internal order, size-sheet and payments app for one administrator. The plan is i
 - Inline edits: inputs use `hx-post` + `hx-trigger="change"` + `hx-swap="none"`. Endpoints return `saved()` from `app/views/common.py`, which fires `moneyChanged`. Calculated partials (`_strip`, `_item_calc`, `_sizes_summary`, `_alloc_calc`) refresh on `moneyChanged from:body`.
 - Structural changes (add/delete rows) are normal form posts that redirect back. `app.js` restores the scroll position.
 - Compute `order_money(order)` before constructing a new `Transaction(order=...)`, because the constructor appends to `order.transactions`.
-- Schema changes: the app uses `db.create_all()` (no migrations yet). Adding columns to existing tables needs a manual migration or Flask-Migrate.
+- Schema changes: new tables come from `db.create_all()`; new columns on existing tables must be added to `SCHEMA_UPGRADES` in `app/__init__.py` (ALTER TABLE ADD COLUMN on startup, with a NOT NULL default).
+- Phase D/E: `app/business.py` (business details, `wa_link`, item templates; Jinja globals `business()`, `wa()`), `views/extras.py` (dashboard, receipts, repeat order), `views/insights.py` (monthly report, customer/vendor history, audit log). `ItemPriceLine` options replace the single rate; `OrderDefect` paid_by=us reduces actual profit; expenses have a `category`.

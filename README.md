@@ -137,3 +137,14 @@ Running `fitgear_start.py` with `python.exe` shows output in the console; `start
 - The app is for internal use: one admin password (hashed), an 8-hour session timeout, and it listens on `127.0.0.1` only by default.
 - Changes to prices, payments and files are recorded in an audit log (included in the Excel export).
 - No data is sent to any outside service.
+
+## Open the app from your phone (Tailscale)
+
+The app only answers on the PC itself by default. To use it securely from your phone or another laptop anywhere:
+
+1. Install **Tailscale** (free for personal use) on the host PC and on your phone, and log in with the same account on both.
+2. On the host PC, create an environment variable **`TUR_HOST`** with the value **`0.0.0.0`** (Start → "Edit environment variables for your account" → New), then run `start.bat`.
+3. Allow Python through Windows Firewall when asked (private networks).
+4. On the phone, open `http://<PC's Tailscale name or IP>:5000`; the Tailscale app shows the PC's name and IP.
+
+Only devices logged in to your Tailscale account can reach it. Don't use port forwarding on the router: the app has no HTTPS.

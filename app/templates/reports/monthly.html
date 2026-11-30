@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Monthly{% endblock %}
+{% block content %}
+<h1 class="page-title mb-2">Reports</h1>
+{% include "reports/_tabs.html" %}
+<div class="chips mb-3">{% for y in years %}<a class="chip {{ 'active' if y == year }}" href="{{ url_for('insights.monthly', year=y) }}">{{ y }}</a>{% endfor %}</div>
+<div class="metric-row mb-3">
+  <div class="metric"><div class="label">Billed {{ year }}</div><div class="value">{{ totals.billed|inr }}</div></div>
+  <div class="metric"><div class="label">Spent</div><div class="value">{{ totals.spent|inr }}</div></div>
+  <div class="metric"><div class="label">Profit</div><div class="value text-paid">{{ totals.profit|inr }}</div></div>
+</div>
+<div class="row g-3">
+  <div class="col-xl-8"><div class="table-card"><table class="table">
+    <thead><tr><th>Month</th><th class="num">Orders</th><th style="width: 40%">Billed</th><th class="num">Spent</th><th class="num">Profit</th></tr></thead>
+    <tbody>{% for n in range(1, 13) %}{% set r = rows[n] %}<tr>
+      <td class="fw-semibold">{{ months[n - 1] }}</td><td class="num">{{ r.orders or '-' }}</td>
+      <td><div class="d-flex align-items-center gap-2"><div style="height: 10px; border-radius: 4px; background: var(--gold); width: {{ (r.billed / top * 100)|round(1) }}%"></div><span class="small num">{{ r.billed|inr if r.billed else '' }}</span></div></td>
+      <td class="num">{{ r.spent|inr if r.spent else '-' }}</td>
+      <td class="num fw-semibold {{ 'text-overdue' if r.profit < 0 else 'text-paid' if r.profit > 0 }}">{{ r.profit|inr if r.profit else '-' }}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  <p class="small text-muted mt-2">Includes Old reports rows that have an order date. Spent = vendor cost + expenses + reprints we paid.</p></div>
+  <div class="col-xl-4"><div class="card"><div class="card-body">
+    <h2 class="card-title">Expenses by category, {{ year }}</h2>
+    {% for c, a in expenses %}<div class="d-flex justify-content-between small border-bottom py-1"><span>{{ c }}</span><span class="num">{{ a|inr }}</span></div>
+    {% else %}<p class="small text-muted mb-0">No expenses recorded.</p>{% endfor %}
+  </div></div></div>
+</div>
+{% endblock %}

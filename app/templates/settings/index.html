@@ -49,7 +49,8 @@
 
     <div class="card mb-3">
       <div class="card-body">
-        <h2 class="card-title">Export</h2>
+        <h2 class="card-title">Export &amp; audit log</h2>
+        <p class="small mb-1"><a href="{{ url_for('insights.audit_log') }}">View the audit log</a>: who changed which prices, payments, files and settings, and when.</p>
         <p class="small text-muted">Everything (orders, sizes, vendors, payments, audit log) in one Excel file.</p>
         <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('settings.export') }}">Download Excel export</a>
       </div>
