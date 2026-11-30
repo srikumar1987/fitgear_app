@@ -82,6 +82,16 @@ def columns_for(opts: SheetOptions) -> list[tuple[str, int]]:
     return cols
 
 
+def _box(ws, r, c1, c2, fill=None):
+    """Border (and fill) every cell of a merged range, so the whole box is drawn, not just its first cell."""
+    thin = Side(style="thin", color="C7CBD1")
+    for c in range(c1, c2 + 1):
+        cell = ws.cell(r, c)
+        cell.border = Border(left=thin, right=thin, top=thin, bottom=thin)
+        if fill:
+            cell.fill = PatternFill("solid", fgColor=fill)
+
+
 def build(opts: SheetOptions) -> bytes:
     wb = Workbook()
     ws = wb.active
@@ -90,44 +100,61 @@ def build(opts: SheetOptions) -> bytes:
     columns = columns_for(opts)
     col = {h: c for c, (h, _) in enumerate(columns, 1)}
     ncol = len(columns)
+    cx = ncol + 2                                   # size charts start after a narrow spacer column
+    charts = [opts.top_chart] + ([opts.bottom_chart] if opts.bottom else [])
+    chart_width = max([len(c.headers) + 1 for c in charts if c] + [2])
+    right = cx + chart_width - 1
 
-    ws.merge_cells(start_row=1, start_column=1, end_row=1, end_column=ncol)
+    ws.merge_cells(start_row=1, start_column=1, end_row=1, end_column=right)
     _put(ws, 1, 1, f"TUR FITGEAR  ·  {opts.title}", bold=True, fill=INK, color=GOLD, size=14, border=False)
-    ws.row_dimensions[1].height = 30
-    ws.merge_cells(start_row=2, start_column=1, end_row=2, end_column=ncol)
+    _box(ws, 1, 2, right, INK)
+    ws.row_dimensions[1].height = 32
+    ws.merge_cells(start_row=2, start_column=1, end_row=2, end_column=right)
     _put(ws, 2, 1, opts.subtitle, color=GREY, italic=True, border=False)
-    r = 4
+    ws.row_dimensions[2].height = 20
+
+    label_end = 2 if ncol <= 4 else 3               # labels use the first 2-3 columns, the box the rest
+    r = 3
+    ws.merge_cells(start_row=r, start_column=1, end_row=r, end_column=label_end)
     _put(ws, r, 1, "TEAM NAME", bold=True, fill=GOLD)
-    ws.merge_cells(start_row=r, start_column=2, end_row=r, end_column=ncol)
-    _put(ws, r, 2, opts.team)
+    _box(ws, r, 1, label_end, GOLD)
+    ws.merge_cells(start_row=r, start_column=label_end + 1, end_row=r, end_column=ncol)
+    team_cell = _put(ws, r, label_end + 1, opts.team, bold=True)
+    _box(ws, r, label_end + 1, ncol)
+    ws.row_dimensions[r].height = 22
     r += 1
     for question, options in opts.questions:
-        ws.merge_cells(start_row=r, start_column=1, end_row=r, end_column=min(3, ncol - 1))
-        _put(ws, r, 1, question, bold=True, fill="FFF8E1")
-        answer_col = min(4, ncol)
-        if answer_col < ncol:
-            ws.merge_cells(start_row=r, start_column=answer_col, end_row=r, end_column=ncol)
-        _put(ws, r, answer_col, None)
+        ws.merge_cells(start_row=r, start_column=1, end_row=r, end_column=label_end)
+        _put(ws, r, 1, question, bold=True, fill="FFF3CD")
+        _box(ws, r, 1, label_end, "FFF3CD")
+        ws.merge_cells(start_row=r, start_column=label_end + 1, end_row=r, end_column=ncol)
+        _put(ws, r, label_end + 1, None)
+        _box(ws, r, label_end + 1, ncol)
         if options:
-            dv = DataValidation(type="list", formula1='"' + ",".join(options) + '"', allow_blank=True)
+            dv = DataValidation(type="list", formula1='"' + ",".join(options) + '"', allow_blank=True,
+                                showInputMessage=True, promptTitle="Choose", prompt=" / ".join(options))
             ws.add_data_validation(dv)
-            dv.add(ws.cell(r, answer_col))
+            dv.add(ws.cell(r, label_end + 1))
+        ws.row_dimensions[r].height = 22
         r += 1
 
+    ws.row_dimensions[r].height = 8                 # small gap before the table
     r += 1
     head = r
     for c, (h, w) in enumerate(columns, 1):
         _put(ws, r, c, h, bold=True, fill=GOLD, center=True)
         ws.column_dimensions[L(c)].width = w
-    ws.row_dimensions[r].height = 30
+    ws.column_dimensions[L(ncol + 1)].width = 3
+    ws.row_dimensions[r].height = 32
     first, last = r + 1, r + ROWS
     for i in range(ROWS):
         rr = first + i
         _put(ws, rr, 1, i + 1, center=True, color=GREY)
         for c in range(2, ncol + 1):
-            _put(ws, rr, c, None, center=c > 3)
+            _put(ws, rr, c, None, center=c > 2 and columns[c - 1][0] not in ("Name", "Name on Jersey"))
         if "Number on Jersey" in col:
             ws.cell(rr, col["Number on Jersey"]).number_format = "@"
+        ws.row_dimensions[rr].height = 18
     for i, (name, jname, number, size, sleeve, bottom) in enumerate(EXAMPLES):
         values = {"Name": name, "Name on Jersey": jname, "Number on Jersey": number, "T Shirt Size": size,
                   "Tshirt Sleeve": sleeve, "Track Size": bottom, "Shorts Size": bottom}
@@ -135,16 +162,21 @@ def build(opts: SheetOptions) -> bytes:
             if h in values:
                 ws.cell(first + i, c, values[h]).font = Font(italic=True, color=GREY)
     ws.freeze_panes = ws.cell(first, 1)
-
-    cx = ncol + 2
+    ws.sheet_view.selection[0].activeCell = team_cell.coordinate
+    ws.sheet_view.selection[0].sqref = team_cell.coordinate
+    ws.page_setup.orientation = "landscape"
+    ws.page_setup.fitToWidth = 1
+    ws.page_setup.fitToHeight = 0
+    ws.sheet_properties.pageSetUpPr.fitToPage = True
 
     def chart(top: int, ch: Chart, size_col: int) -> int:
         width = len(ch.headers) + 1
         ws.merge_cells(start_row=top, start_column=cx, end_row=top, end_column=cx + width - 1)
         _put(ws, top, cx, ch.label, bold=True, fill=INK, color=GOLD, center=True)
+        _box(ws, top, cx, cx + width - 1, INK)
         for j, h in enumerate(ch.headers + ["Count"]):
             _put(ws, top + 1, cx + j, h, bold=True, fill=GOLD, center=True)
-            ws.column_dimensions[L(cx + j)].width = 12 if j == 0 else 10
+            ws.column_dimensions[L(cx + j)].width = 12 if j == 0 else 11
         rng = f"${L(size_col)}${first}:${L(size_col)}${last}"
         for k, row in enumerate(ch.rows):
             rr = top + 2 + k
@@ -178,6 +210,7 @@ def build(opts: SheetOptions) -> bytes:
         dv.add(f"{L(sc)}{first}:{L(sc)}{last}")
         ws.merge_cells(start_row=nxt, start_column=cx, end_row=nxt, end_column=cx + 1)
         _put(ws, nxt, cx, "T-Shirt sleeve count", bold=True, fill=INK, color=GOLD, center=True)
+        _box(ws, nxt, cx, cx + 1, INK)
         for k, s in enumerate(["Half", "Full"]):
             _put(ws, nxt + 1 + k, cx, s, center=True)
             _put(ws, nxt + 1 + k, cx + 1, f'=COUNTIF(${L(sc)}${first}:${L(sc)}${last},"{s}")', bold=True, center=True)
