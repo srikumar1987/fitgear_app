@@ -14,6 +14,14 @@
             </select>
           </div>
           <div class="col-12 alloc-field" hidden>
+            <label class="form-label">Discount from the vendor (optional)</label>
+            <div class="d-flex gap-1 mb-1">
+              <input name="discount" inputmode="decimal" class="form-control form-control-sm num" placeholder="e.g. 500 or 10">
+              <select name="discount_type" class="form-select form-select-sm" style="max-width: 150px" aria-label="Discount type">
+                <option value="lump">Lump sum</option><option value="per_piece">Per piece</option>
+              </select>
+            </div>
+            <div class="small text-muted mb-2">Per piece is multiplied by the pieces this vendor makes for the item. It reduces what we owe and adds to profit.</div>
             <label class="form-label">Vendor and item</label>
             <select name="allocation_id" class="form-select form-select-sm">
               {% for a in allocations %}

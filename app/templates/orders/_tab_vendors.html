@@ -28,7 +28,7 @@
     <div class="alloc border rounded p-2 mb-2">
       <table class="table table-sm size-table mb-1">
         <thead><tr>
-          <th>Vendor</th><th class="num" style="width: 130px">Agreed cost</th><th class="num" style="width: 120px">Actual cost</th>
+          <th>Vendor</th><th class="num" style="width: 130px">Agreed cost</th><th class="num" style="width: 120px">Actual cost</th><th class="num" style="width: 110px" title="Discount the vendor gave; reduces what we owe">Discount</th>
           <th style="width: 130px">Status</th><th style="width: 140px">Received on</th><th style="width: 140px">Pay by</th>
           <th class="num">Paid / due</th><th style="width: 30px"></th>
         </tr></thead>
@@ -48,6 +48,7 @@
               {% endif %}
             </td>
             <td class="num"><input class="grid-input text-end" name="actual_cost" inputmode="decimal" value="{{ a.actual_cost|plain }}" placeholder="same" title="Fill only if the final bill differs from the agreed cost" hx-post="{{ url }}" hx-trigger="change" hx-swap="none" aria-label="Actual cost"></td>
+            <td class="num"><input class="grid-input text-end" name="discount" inputmode="decimal" value="{{ a.discount|plain if a.discount else '' }}" placeholder="0" title="Discount the vendor gave; reduces what we owe and adds to profit" hx-post="{{ url }}" hx-trigger="change" hx-swap="none" aria-label="Discount"></td>
             <td>
               <select class="grid-input" name="status" hx-post="{{ url }}" hx-trigger="change" hx-swap="none" aria-label="Status">
                 {% for s in alloc_statuses %}<option {{ 'selected' if s == a.status }}>{{ s }}</option>{% endfor %}

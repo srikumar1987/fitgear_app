@@ -9,7 +9,7 @@ from sqlalchemy import select
 from .. import db
 from ..formatting import format_date, format_inr
 from ..models import PAYMENT_MODES, ZERO, Customer, Transaction, Vendor, audit
-from ..money import alloc_due, alloc_paid, customer_payment_type, order_money
+from ..money import alloc_due, alloc_paid, customer_payment_type, order_money, vendor_discount
 from .common import date_or_none, get_by_id, money, text
 
 bp = Blueprint("payments", __name__)
@@ -102,10 +102,31 @@ def pay():
     if request.method == "POST" and vendor:
         try:
             amount, when, parts = _read_split(rows)
+            discount = money(request.form.get("discount"))
+            paying = {row["obj"].id: part for row, part in parts}
+            ordered = [r["obj"] for r, _ in parts] + [r["obj"] for r in rows if r["obj"].id not in paying]
+            rooms = {a.id: max(a.cost - alloc_paid(a) - paying.get(a.id, ZERO), ZERO) for a in ordered}
+            if request.form.get("discount_type") == "per_piece" and discount > 0:
+                takes = {a.id: vendor_discount(a, discount, True) for a in ordered if a.id in paying}
+                over = [a for a in ordered if takes.get(a.id, ZERO) > rooms[a.id]]
+                if over:
+                    raise ValueError(f"The per-piece discount for {over[0].item.name} ({format_inr(takes[over[0].id])}) "
+                                     f"is more than what is still owed on it after this payment")
+                rooms, discount = takes, sum(takes.values(), ZERO)
+            elif discount > sum(rooms.values(), ZERO):
+                raise ValueError(f"The discount is more than what is still owed after this payment "
+                                 f"({format_inr(sum(rooms.values(), ZERO))})")
         except ValueError as exc:
             flash(str(exc), "danger")
         else:
             ref = _receipt_ref("P")
+            total_discount = discount
+            for alloc in ordered:
+                take = min(discount, rooms[alloc.id])
+                if take > 0:
+                    alloc.discount = (alloc.discount or ZERO) + take
+                    discount -= take
+                    audit("allocation", alloc.id, "discount", f"{take} from {vendor.name} ({ref})")
             for row, part in parts:
                 alloc = row["obj"]
                 txn = Transaction(
@@ -117,7 +138,8 @@ def pay():
                 db.session.flush()
                 audit("transaction", txn.id, "create", f"vendor_payment {part} to {vendor.name} ({ref})")
             db.session.commit()
-            flash(f"Recorded {format_inr(amount)} paid to {vendor.name}", "success")
+            flash(f"Recorded {format_inr(amount)} paid to {vendor.name}"
+                  + (f" and a discount of {format_inr(total_discount)}" if total_discount > 0 else ""), "success")
             return redirect(url_for("balances.index", tab="pay"))
     vendors = db.session.scalars(select(Vendor).order_by(Vendor.name)).all()
     return _split_page("pay", vendors, vendor, rows)

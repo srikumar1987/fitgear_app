@@ -41,6 +41,7 @@ def _secret_key(data_dir: Path) -> str:
 
 SCHEMA_UPGRADES = [  # (table, column, SQL type and default) for columns added after a release
     ("ledger", "category", "VARCHAR(30) NOT NULL DEFAULT ''"),
+    ("vendor_allocation", "discount", "INTEGER NOT NULL DEFAULT 0"),
 ]
 
 

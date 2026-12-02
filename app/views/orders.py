@@ -18,7 +18,7 @@ from ..models import (
     DEFECT_PAYERS, EXPENSE_CATEGORIES, Adjustment, AllocationLine, Customer, ItemPriceLine, OrderDefect, OrderDriveSheet, SizeChart, Order, OrderItem, Quotation, SizeRow, Transaction, Vendor, VendorAllocation, audit,
     get_setting, to_decimal,
 )
-from ..money import alloc_due, alloc_paid, customer_payment_type, order_money
+from ..money import alloc_due, alloc_paid, vendor_discount, customer_payment_type, order_money
 from ..sizes import (
     get_scale, is_bottom_wear, normalise_size, parse_paste, parse_player_list, size_summary, sleeve_label,
     validate_order,
@@ -69,12 +69,13 @@ ALLOCATION_FIELDS = {
     "vendor_id": _vendor_id,
     "agreed_cost": money,
     "actual_cost": money_or_none,
+    "discount": money,
     "status": choice(ALLOCATION_STATUSES),
     "received_date": date_or_none,
     "due_date": date_or_none,
 }
 LINE_FIELDS = {"label": text, "qty": int_min0, "rate": money}
-MONEY_FIELDS = {"unit_price", "lump_amount", "agreed_cost", "actual_cost", "rate"}
+MONEY_FIELDS = {"unit_price", "lump_amount", "agreed_cost", "actual_cost", "discount", "rate"}
 DEFAULT_OPTIONS = ["Half sleeve", "Full sleeve", "Sleeveless", "Track pant", "Shorts", "Collar", "Round neck"]
 
 
@@ -950,7 +951,13 @@ def transaction_new(order_id: int):
     except ValueError as exc:
         flash(str(exc), "danger")
         return _back(order, "payments")
-    if amount <= 0:
+    try:
+        discount = money(request.form.get("discount")) if kind == "vendor" else ZERO
+        per_piece = request.form.get("discount_type") == "per_piece"
+    except ValueError as exc:
+        flash(str(exc), "danger")
+        return _back(order, "payments")
+    if amount <= 0 and discount <= 0:
         flash("Enter an amount", "danger")
         return _back(order, "payments")
     fields = {"amount": amount, "date": when, "mode": text(request.form.get("mode")), "note": text(request.form.get("note"))}
@@ -965,6 +972,19 @@ def transaction_new(order_id: int):
             flash("Choose which vendor and item this payment is for", "danger")
             return _back(order, "payments")
         fields.update(direction="out", party_type="vendor", vendor=alloc.vendor, allocation=alloc, type="vendor_payment")
+        if discount > 0:
+            rate, discount = discount, vendor_discount(alloc, discount, per_piece)
+            if discount > alloc_due(alloc) - max(amount, ZERO):
+                flash(f"The discount ({format_inr(discount)}) is more than what is still owed to "
+                      f"{alloc.vendor.name} for {alloc.item.name}", "danger")
+                return _back(order, "payments")
+            alloc.discount = (alloc.discount or ZERO) + discount
+            how = f" ({format_inr(rate)} x {alloc.pieces} pcs)" if per_piece else ""
+            audit("allocation", alloc.id, "discount", f"{discount}{how} from {alloc.vendor.name} on {order.number}")
+            if amount <= 0:
+                db.session.commit()
+                flash(f"Recorded a discount of {format_inr(discount)}{how} from {alloc.vendor.name}", "success")
+                return _back(order, "payments")
     elif kind == "expense":
         category = request.form.get("category", "")
         fields.update(direction="out", party_type="other", type="expense",

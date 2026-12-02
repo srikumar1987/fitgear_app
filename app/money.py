@@ -82,6 +82,11 @@ def alloc_paid(allocation) -> Decimal:
     return _sum(t.amount for t in allocation.transactions if t.direction == "out")
 
 
+def vendor_discount(allocation, raw: Decimal, per_piece: bool) -> Decimal:
+    """A discount entered as a lump sum, or per piece (rate x the pieces this vendor makes)."""
+    return (raw * allocation.pieces).quantize(Decimal("0.01")) if per_piece else raw
+
+
 def alloc_due(allocation) -> Decimal:
     return allocation.cost - alloc_paid(allocation)
 

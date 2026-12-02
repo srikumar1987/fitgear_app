@@ -34,6 +34,18 @@
           <label class="form-label">Amount {{ 'received' if receiving else 'paid' }}</label>
           <input name="amount" class="form-control num fw-bold" inputmode="decimal" required autofocus value="{{ form.get('amount', '') }}">
         </div>
+        {% if not receiving %}
+        <div class="col-md-3">
+          <label class="form-label">Discount from vendor</label>
+          <div class="d-flex gap-1">
+            <input name="discount" class="form-control num" inputmode="decimal" placeholder="optional" value="{{ form.get('discount', '') }}">
+            <select name="discount_type" class="form-select" style="max-width: 120px" aria-label="Discount type">
+              <option value="lump">Lump sum</option><option value="per_piece" {{ 'selected' if form.get('discount_type') == 'per_piece' }}>Per piece</option>
+            </select>
+          </div>
+          <div class="small text-muted">Per piece applies to each item you pay in this split.</div>
+        </div>
+        {% endif %}
         <div class="col-md-3">
           <label class="form-label">Date</label>
           <input name="date" type="date" class="form-control" value="{{ form.get('date') or today.isoformat() }}">

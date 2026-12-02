@@ -250,6 +250,7 @@ class VendorAllocation(db.Model):
     vendor_id = db.Column(db.Integer, db.ForeignKey("vendor.id"), nullable=False)
     agreed_cost = db.Column(Money, nullable=False, default=ZERO)
     actual_cost = db.Column(Money)
+    discount = db.Column(Money, nullable=False, default=ZERO)  # discount the vendor gave, reduces the cost
     status = db.Column(db.String(20), nullable=False, default="Pending")
     received_date = db.Column(db.Date)
     due_date = db.Column(db.Date)
@@ -274,7 +275,17 @@ class VendorAllocation(db.Model):
         return sum(line.qty or 0 for line in self.lines)
 
     @property
+    def pieces(self) -> int:
+        """Pieces this vendor makes: the priced options' quantity, or the item's quantity."""
+        return self.lines_qty if self.lines else self.item.qty
+
+    @property
     def cost(self) -> Decimal:
+        """What we owe: the actual bill (or the agreed cost) minus any discount the vendor gave."""
+        return self.base_cost - (self.discount or ZERO)
+
+    @property
+    def base_cost(self) -> Decimal:
         return self.actual_cost if self.actual_cost is not None else self.agreed_total
 
     @property
