@@ -18,6 +18,7 @@ def _data(client):
 def test_monthly(client):
     _data(client)
     page = client.get("/reports/monthly?year=2026").get_data(as_text=True)
+    assert ">Jan<" not in page and "Audit log" in page             # months without orders are hidden
     assert "Mar" in page and "₹5,000" in page and "₹1,800" in page and "Courier" in page   # 5000-3000-200
 
 

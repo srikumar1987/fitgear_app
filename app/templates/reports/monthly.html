@@ -12,12 +12,12 @@
 <div class="row g-3">
   <div class="col-xl-8"><div class="table-card"><table class="table">
     <thead><tr><th>Month</th><th class="num">Orders</th><th style="width: 40%">Billed</th><th class="num">Spent</th><th class="num">Profit</th></tr></thead>
-    <tbody>{% for n in range(1, 13) %}{% set r = rows[n] %}<tr>
+    <tbody>{% for n in range(1, 13) if rows[n].orders or rows[n].billed or rows[n].spent %}{% set r = rows[n] %}<tr>
       <td class="fw-semibold">{{ months[n - 1] }}</td><td class="num">{{ r.orders or '-' }}</td>
       <td><div class="d-flex align-items-center gap-2"><div style="height: 10px; border-radius: 4px; background: var(--gold); width: {{ (r.billed / top * 100)|round(1) }}%"></div><span class="small num">{{ r.billed|inr if r.billed else '' }}</span></div></td>
       <td class="num">{{ r.spent|inr if r.spent else '-' }}</td>
       <td class="num fw-semibold {{ 'text-overdue' if r.profit < 0 else 'text-paid' if r.profit > 0 }}">{{ r.profit|inr if r.profit else '-' }}</td>
-    </tr>{% endfor %}</tbody>
+    </tr>{% else %}<tr><td colspan="5" class="text-muted">No orders in {{ year }}.</td></tr>{% endfor %}</tbody>
   </table></div>
   <p class="small text-muted mt-2">Includes Old reports rows that have an order date. Spent = vendor cost + expenses + reprints we paid.</p></div>
   <div class="col-xl-4"><div class="card"><div class="card-body">
